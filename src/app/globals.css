@@ -140,6 +140,67 @@
     }
   }
 
+  /* Selected work card. --g is the card's own accent, set inline. */
+  .case {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    min-height: 230px;
+    padding: 24px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--card);
+    transition:
+      transform 0.25s ease,
+      border-color 0.25s,
+      background-color 0.3s;
+  }
+
+  .case::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    width: 62%;
+    aspect-ratio: 1;
+    right: -22%;
+    top: -46%;
+    border-radius: 9999px;
+    background: var(--g);
+    filter: blur(56px);
+    opacity: calc(var(--glow) * 0.8);
+    transition:
+      opacity 0.3s,
+      transform 0.4s ease;
+  }
+
+  @media (hover: hover) {
+    .case:hover {
+      border-color: color-mix(in srgb, var(--g) 60%, var(--line));
+    }
+
+    .case:hover::before {
+      opacity: calc(var(--glow) * 1.7);
+      transform: scale(1.25);
+    }
+  }
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .case:hover {
+      transform: translateY(-4px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .case,
+    .case::before {
+      transition: none;
+    }
+  }
+
   .btn {
     display: inline-flex;
     align-items: center;
