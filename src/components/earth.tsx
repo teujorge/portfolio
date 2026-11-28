@@ -15,7 +15,8 @@ const LEG_MIN = 1100;
 const LEG_MAX = 2600;
 /** Great-circle angle (radians) that gets the longest flight. */
 const LEG_FAR = 2.1;
-const DWELL = 900;
+/** Rest on each stop. Long enough to read the label after the camera settles. */
+const DWELL = 1700;
 /** Rest after the last landing before the globe is handed to the visitor. */
 const SETTLE = 700;
 /** The camera starts drifting toward the next stop this early. */
@@ -28,6 +29,10 @@ const LIVE_ALPHA = 0.95;
 const LEG_COOL = 400;
 /** The city label appears this long after landing. */
 const LABEL_DELAY = 150;
+/** Camera speed (rad/s) under which it counts as settled for showing a label. */
+const CALM_SPEED = 0.06;
+/** Longest the label waits for the camera after landing. */
+const LABEL_MAX_WAIT = 600;
 /* Label and caption timing come from the shared Animate UI tokens, so the globe moves like the rest of the site. */
 const LABEL_IN = labelMotion.in.duration * 1000;
 const LABEL_OUT = labelMotion.out.duration * 1000;
@@ -48,7 +53,7 @@ const GAP = 14;
 const EDGE = 10;
 
 const LABEL =
-  "pointer-events-none invisible absolute top-0 left-0 z-10 w-max max-w-[min(260px,calc(100vw-24px))] rounded-md border border-line bg-[color-mix(in_srgb,var(--card)_86%,transparent)] px-2 py-1 font-mono text-[12px] leading-[1.45] text-mut shadow-sm backdrop-blur-sm";
+  "pointer-events-none invisible absolute top-0 left-0 z-10 w-max max-w-[min(260px,calc(100vw-24px))] rounded-md border border-line bg-[color-mix(in_srgb,var(--card)_86%,transparent)] px-2 py-1 font-mono text-[12px] leading-[1.45] text-mut shadow-sm backdrop-blur-sm will-change-transform";
 
 type Vec = [number, number, number];
 
@@ -101,6 +106,10 @@ type Label = {
   /** Where the label was when it switched pins, for a short glide to the new one. */
   from: [number, number] | null;
   movedAt: number;
+  /** Side the label sits on (index into the side list), kept while it is showing so it never flips. */
+  side: number;
+  /** Current enter offset in px. */
+  lift: number;
 };
 
 /**
@@ -241,7 +250,7 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
     };
 
     // ---- HTML labels ----
-    const makeLabel = (el: HTMLElement): Label => ({ el, pin: -1, w: 0, h: 0, x: 0, y: 0, shown: 0, from: null, movedAt: 0 });
+    const makeLabel = (el: HTMLElement): Label => ({ el, pin: -1, w: 0, h: 0, x: 0, y: 0, shown: 0, from: null, movedAt: 0, side: -1, lift: 0 });
     const tag = makeLabel(tagEl);
     const tip = makeLabel(tipEl);
 
@@ -303,7 +312,12 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
         [ax - GAP - w, ay - h / 2],
       ];
       const fits = ([x, y]: [number, number]) => x >= EDGE && x + w <= vw - EDGE && y >= EDGE && y + h <= vh - EDGE;
-      let [x, y] = sides.find(fits) ?? sides[0];
+      // Keep the side while the label is up; pick again only once it has faded or no longer fits.
+      if (l.side < 0 || l.shown < 0.05 || !fits(sides[l.side])) {
+        const s = sides.findIndex(fits);
+        l.side = s < 0 ? 0 : s;
+      }
+      let [x, y] = sides[l.side];
       x = Math.min(Math.max(x, EDGE), vw - EDGE - w) - r.left;
       y = Math.min(Math.max(y, EDGE), vh - EDGE - h) - r.top;
       if (l.from) {
@@ -314,9 +328,11 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
       }
       l.x = x;
       l.y = y;
-      // Slides up a few pixels as it fades in.
-      const lift = (1 - easeOut(l.shown)) * LABEL_SHIFT;
-      l.el.style.transform = `translate3d(${Math.round(x)}px,${Math.round(y + lift)}px,0)`;
+      // Slides up a few pixels while fading in; fades out in place so it never drifts back down.
+      if (want) l.lift = (1 - easeOut(l.shown)) * LABEL_SHIFT;
+      const lift = l.lift;
+      // Sub-pixel, so slow drifts glide instead of stepping a pixel at a time.
+      l.el.style.transform = `translate3d(${x.toFixed(2)}px,${(y + lift).toFixed(2)}px,0)`;
       l.el.style.opacity = (easeOut(l.shown) * horizon).toFixed(3);
       l.el.style.visibility = "visible";
     };
@@ -485,7 +501,11 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
       // What the text says comes from one place: the last stop the arc head has reached.
       // While a leg flies, the previous stop's label fades out and its caption stays.
       // A short beat after the head lands, label, caption and count switch together.
-      const landedHere = arrived && (reduce || done || t - landed[idx] >= LABEL_DELAY);
+      // Wait for the camera to (nearly) stop so the label does not slide in while the pin is still
+      // drifting under it. Capped, so it never feels late.
+      const since = t - landed[idx];
+      const calm = Math.abs(vLon) + Math.abs(vLat) < CALM_SPEED;
+      const landedHere = arrived && (reduce || done || (since >= LABEL_DELAY && (calm || since >= LABEL_MAX_WAIT)));
       const textIdx = landedHere ? idx : Math.max(0, idx - 1);
       const textPin = pinOf[textIdx];
 
