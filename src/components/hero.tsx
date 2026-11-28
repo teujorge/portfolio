@@ -1,7 +1,7 @@
 import { Boids } from "@/components/boids";
 import { Earth } from "@/components/earth";
 import { Nav, type NavItem } from "@/components/nav";
-import { profile } from "@/content/profile";
+import { profile, routeStops } from "@/content/profile";
 
 export type HeroVisual = "earth" | "boids";
 
@@ -18,7 +18,7 @@ const NAV: NavItem[] = [
  * "boids": a stronger flock fills the hero, the globe moves to its own section.
  */
 export function Hero({ visual = "earth" }: { visual?: HeroVisual }) {
-  const { hero, links, cities, name } = profile;
+  const { hero, links, name } = profile;
   const earth = visual === "earth";
 
   return (
@@ -70,7 +70,7 @@ export function Hero({ visual = "earth" }: { visual?: HeroVisual }) {
 
           {earth && (
             <Earth
-              cities={cities}
+              stops={routeStops(profile)}
               label={`Globe tracing the cities ${name} has lived in`}
               className="max-w-[340px] justify-self-center md:max-w-[460px]"
             />

@@ -1,9 +1,11 @@
 import { Earth } from "@/components/earth";
 import { Section } from "@/components/section";
-import type { Profile } from "@/content/profile";
+import type { Profile, RouteStop } from "@/content/profile";
+
+type PlacesProps = Pick<Profile, "places" | "name"> & { stops: RouteStop[] };
 
 /** The earth in its own section, used when the hero shows the flock instead. */
-export function Places({ places, cities, name }: Pick<Profile, "places" | "cities" | "name">) {
+export function Places({ places, stops, name }: PlacesProps) {
   return (
     <Section id="places" label={places.label}>
       <div className="grid grid-cols-1 items-center gap-x-10 gap-y-6 md:grid-cols-2">
@@ -14,7 +16,7 @@ export function Places({ places, cities, name }: Pick<Profile, "places" | "citie
           <p className="mt-3 max-w-[40ch] text-mut">{places.lede}</p>
         </div>
         <Earth
-          cities={cities}
+          stops={stops}
           label={`Globe tracing the cities ${name} has lived in`}
           className="max-w-[340px] justify-self-center md:max-w-[420px]"
         />

@@ -7,13 +7,39 @@
  * Use `show` to pick where an entry appears; it defaults to everywhere.
  */
 
-export type City = {
+/** A place on the earth. Listed once even when he lived there more than once. */
+export type Location = {
+  id: string;
   name: string;
   country: string;
-  /** Year he moved there. */
-  year: number;
   lat: number;
   lon: number;
+};
+
+/** One period living somewhere, in order. The earth's route follows these. */
+export type Stay = {
+  /** Location id. */
+  place: string;
+  /** Year he moved there. */
+  year: number;
+  /** Year he left, when known. */
+  end?: number;
+  /** The job or school from that period. */
+  ref?: { type: "experience" | "education"; id: string };
+};
+
+/** A stay resolved for the globe: where, when, and what he was doing there. */
+export type RouteStop = {
+  place: string;
+  name: string;
+  country: string;
+  lat: number;
+  lon: number;
+  year: number;
+  /** Company or school name, when linked. */
+  note?: string;
+  /** The last stay, where he lives now. */
+  current: boolean;
 };
 
 export type Link = {
@@ -158,7 +184,8 @@ export type Profile = {
   /** Order of skill groups in the site's stack section. */
   stackOrder: string[];
   caseStudies: CaseStudy[];
-  cities: City[];
+  locations: Location[];
+  stays: Stay[];
 };
 
 export const profile = {
@@ -496,17 +523,29 @@ export const profile = {
       source: { type: "experience", id: "chargebacks911" },
     },
   ],
-  cities: [
-    { name: "San Diego", country: "USA", year: 1997, lat: 32.72, lon: -117.16 },
-    { name: "Salvador", country: "Brazil", year: 1999, lat: -12.97, lon: -38.5 },
-    { name: "Bogotá", country: "Colombia", year: 2000, lat: 4.71, lon: -74.07 },
-    { name: "Quito", country: "Ecuador", year: 2004, lat: -0.18, lon: -78.47 },
-    { name: "Abu Dhabi", country: "UAE", year: 2008, lat: 24.45, lon: 54.38 },
-    { name: "Mexico City", country: "Mexico", year: 2015, lat: 19.43, lon: -99.13 },
-    { name: "Boston", country: "USA", year: 2016, lat: 42.36, lon: -71.06 },
-    { name: "Burlington", country: "USA", year: 2017, lat: 44.48, lon: -73.21 },
-    { name: "Clearwater", country: "USA", year: 2020, lat: 27.97, lon: -82.8 },
-    { name: "Salvador", country: "Brazil", year: 2022, lat: -12.97, lon: -38.5 },
+  locations: [
+    { id: "san-diego", name: "San Diego", country: "USA", lat: 32.72, lon: -117.16 },
+    { id: "salvador", name: "Salvador", country: "Brazil", lat: -12.97, lon: -38.5 },
+    { id: "bogota", name: "Bogotá", country: "Colombia", lat: 4.71, lon: -74.07 },
+    { id: "quito", name: "Quito", country: "Ecuador", lat: -0.18, lon: -78.47 },
+    { id: "abu-dhabi", name: "Abu Dhabi", country: "UAE", lat: 24.45, lon: 54.38 },
+    { id: "mexico-city", name: "Mexico City", country: "Mexico", lat: 19.43, lon: -99.13 },
+    { id: "boston", name: "Boston", country: "USA", lat: 42.36, lon: -71.06 },
+    { id: "burlington", name: "Burlington", country: "USA", lat: 44.48, lon: -73.21 },
+    { id: "clearwater", name: "Clearwater", country: "USA", lat: 27.97, lon: -82.8 },
+  ],
+  stays: [
+    { place: "san-diego", year: 1997, end: 1999 },
+    { place: "salvador", year: 1999, end: 2000 },
+    { place: "bogota", year: 2000, end: 2004 },
+    { place: "quito", year: 2004, end: 2008 },
+    { place: "abu-dhabi", year: 2008, end: 2015, ref: { type: "education", id: "acs" } },
+    { place: "mexico-city", year: 2015, end: 2016, ref: { type: "education", id: "asf" } },
+    { place: "boston", year: 2016, end: 2017 },
+    { place: "burlington", year: 2017, end: 2020, ref: { type: "education", id: "uvm" } },
+    { place: "clearwater", year: 2020, end: 2022, ref: { type: "experience", id: "honeywell" } },
+    { place: "salvador", year: 2022, end: 2025 },
+    { place: "clearwater", year: 2025, ref: { type: "experience", id: "chargebacks911" } },
   ],
 } satisfies Profile;
 
@@ -520,14 +559,42 @@ export function onResume<T extends { show?: Visibility }>(items: T[]): T[] {
   return items.filter((i) => i.show?.resume !== false);
 }
 
-export function cityLabel(city: City): string {
-  return `${city.year} · ${city.name}, ${city.country}`;
+/** Resolves stays into ordered stops for the globe. Unknown place ids are skipped. */
+export function routeStops(p: Pick<Profile, "locations" | "stays" | "experience" | "education">): RouteStop[] {
+  const stops: RouteStop[] = [];
+  p.stays.forEach((stay, i) => {
+    const loc = p.locations.find((l) => l.id === stay.place);
+    if (!loc) return;
+    const ref = stay.ref;
+    const note = !ref
+      ? undefined
+      : ref.type === "experience"
+        ? p.experience.find((e) => e.id === ref.id)?.company
+        : p.education.find((e) => e.id === ref.id)?.school;
+    stops.push({
+      place: loc.id,
+      name: loc.name,
+      country: loc.country,
+      lat: loc.lat,
+      lon: loc.lon,
+      year: stay.year,
+      note,
+      current: i === p.stays.length - 1,
+    });
+  });
+  return stops;
 }
 
-export function placesSummary(cities: City[]): string {
-  const names = new Set(cities.map((c) => c.name)).size;
-  const countries = new Set(cities.map((c) => c.country)).size;
-  return `${names} cities, ${countries} countries.`;
+/** "1997 · San Diego, USA", or "Now · Clearwater, USA" for where he lives today. */
+export function stopLabel(stop: RouteStop): string {
+  return `${stop.current ? "Now" : stop.year} · ${stop.name}, ${stop.country}`;
+}
+
+/** "9 cities, 6 countries." counted from unique places. */
+export function placesSummary(stops: RouteStop[]): string {
+  const places = new Set(stops.map((s) => s.place)).size;
+  const countries = new Set(stops.map((s) => s.country)).size;
+  return `${places} cities, ${countries} countries.`;
 }
 
 /** "2025 – now", "2024 – 2025", or "2020" when it starts and ends the same year. */
