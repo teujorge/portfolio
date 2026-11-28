@@ -7,10 +7,43 @@ import { createCanvasLoop, cssVar, onThemeChange, useReducedMotion, type Surface
 
 const LAND_URL = "/data/land-dots.json";
 const D = Math.PI / 180;
-/** ms spent flying between two cities, and resting on each one. */
-const TRAVEL = 1500;
-const STAY = 1500;
-const ARC_STEPS = 48;
+const ARC_STEPS = 56;
+
+/* Tour timing, in ms. Legs take longer the farther they fly. */
+const LEG_MIN = 1100;
+const LEG_MAX = 2600;
+/** Great-circle angle (radians) that gets the longest flight. */
+const LEG_FAR = 2.1;
+const DWELL = 900;
+/** Rest after the last landing before the globe is handed to the visitor. */
+const SETTLE = 700;
+/** The camera starts drifting toward the next stop this early. */
+const LEAD = 150;
+/** Tail length as a share of the leg. */
+const TAIL = 0.35;
+const REST_ALPHA = 0.32;
+const LIVE_ALPHA = 0.95;
+/** A finished leg eases from bright to resting over this long. */
+const LEG_COOL = 400;
+/** The city label appears this long after landing. */
+const LABEL_DELAY = 150;
+const LABEL_IN = 150;
+const LABEL_OUT = 100;
+const CAPTION_FADE = 120;
+/** Camera spring stiffness (rad/s). Critically damped, so it settles without overshoot. */
+const CAMERA_W = 7;
+/** How fast a flick decays, per second. */
+const SPIN_DECAY = 3.2;
+
+/* Pointer */
+const HIT_MOUSE = 14;
+const HIT_TOUCH = 24;
+/** Space between a pin and its label, and between a label and the viewport edge. */
+const GAP = 14;
+const EDGE = 10;
+
+const LABEL =
+  "pointer-events-none invisible absolute top-0 left-0 z-10 w-max max-w-[min(260px,calc(100vw-24px))] rounded-md border border-line bg-[color-mix(in_srgb,var(--card)_86%,transparent)] px-2 py-1 font-mono text-[12px] leading-[1.45] text-mut shadow-sm backdrop-blur-sm";
 
 type Vec = [number, number, number];
 
@@ -30,6 +63,16 @@ function slerp(a: Vec, b: Vec, k: number): { v: Vec; w: number } {
   return { v: [a[0] * p + b[0] * q, a[1] * p + b[1] * q, a[2] * p + b[2] * q], w };
 }
 
+const clamp01 = (x: number) => Math.min(Math.max(x, 0), 1);
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
+/** Small spring for pins popping in: overshoots a touch, then settles at 1. */
+const popIn = (t: number) => (t <= 0 ? 0 : 1 - Math.exp(-9 * t) * Math.cos(11 * t));
+const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** Moves `from` toward `to` at a fixed rate per ms, so fades are frame-rate independent. */
+const approach = (from: number, to: number, dt: number, msIn: number, msOut: number) =>
+  to > from ? Math.min(to, from + dt / msIn) : Math.max(to, from - dt / msOut);
+
 type EarthProps = {
   /** Stays in order. A place visited twice gets one pin. */
   stops: RouteStop[];
@@ -40,22 +83,45 @@ type EarthProps = {
   className?: string;
 };
 
+/** One HTML label laid over the canvas: where it is, how visible, and which pin it belongs to. */
+type Label = {
+  el: HTMLElement;
+  pin: number;
+  w: number;
+  h: number;
+  x: number;
+  y: number;
+  /** 0 to 1, eased in and out. */
+  shown: number;
+  /** Where the label was when it switched pins, for a short glide to the new one. */
+  from: [number, number] | null;
+  movedAt: number;
+};
+
 /**
  * A dotted globe that flies through the cities once, then keeps the whole route drawn.
- * Drag to spin it, hover or tap a pin to see the city. With reduced motion it starts on the finished route.
+ * Drag (and flick) to spin it. Hover or tap a pin, or focus the globe and use the arrow keys,
+ * to see every stay there. With reduced motion it starts on the finished route and nothing animates.
+ *
+ * Labels are HTML laid over the canvas, so the canvas edges never clip them.
  */
 export function Earth({ stops, note, label = "Globe showing a route between cities", className = "" }: EarthProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const labelRef = useRef<HTMLElement>(null);
+  const captionRef = useRef<HTMLElement>(null);
+  const tagRef = useRef<HTMLDivElement>(null);
+  const tipRef = useRef<HTMLDivElement>(null);
+  const liveRef = useRef<HTMLSpanElement>(null);
   const reduce = useReducedMotion();
 
   preload(LAND_URL, { as: "fetch", crossOrigin: "anonymous" });
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || stops.length === 0) return;
+    const tagEl = tagRef.current;
+    const tipEl = tipRef.current;
+    if (!canvas || !tagEl || !tipEl || stops.length === 0) return;
 
-    const C = stops.map((c) => ({ ...c, v: vec(c.lat, c.lon), la: c.lat * D, lo: c.lon * D }));
+    const C = stops.map((c) => ({ ...c, v: vec(c.lat, c.lon) }));
     const last = C.length - 1;
 
     // One pin per place, listing every stay there.
@@ -73,7 +139,7 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
 
     // Legs that repeat a pair of places, or return somewhere already visited, fly a little higher
     // so their lines never sit on top of each other.
-    const bump = C.map((c, j) => {
+    const bump = C.map((_, j) => {
       if (j === 0) return 0;
       const a = pinOf[j - 1];
       const b = pinOf[j];
@@ -86,38 +152,148 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
       const revisit = pinOf.slice(0, j).includes(b) ? 1 : 0;
       return 0.07 * n + 0.04 * revisit;
     });
+
+    // Tour schedule on its own clock. Leg j flies from stop j-1 to stop j, starting at start[j].
+    const dur = C.map((c, j) => (j === 0 ? 0 : LEG_MIN + (LEG_MAX - LEG_MIN) * clamp01(slerp(C[j - 1].v, c.v, 0).w / LEG_FAR)));
+    const start: number[] = [0];
+    for (let j = 1; j <= last; j++) start[j] = (j === 1 ? DWELL : start[j - 1] + dur[j - 1] + DWELL);
+    const landed = C.map((_, j) => start[j] + dur[j]);
+    const tourEnd = landed[last] + SETTLE;
+
+    /** Which stop the tour is heading to at clock time t, and how far along the leg (0 to 1). */
+    const at = (t: number) => {
+      let j = 0;
+      while (j < last && t >= start[j + 1]) j++;
+      return { idx: j, p: j === 0 ? 1 : clamp01((t - start[j]) / dur[j]) };
+    };
+    const routePoint = (t: number): Vec => {
+      const { idx, p } = at(t);
+      return idx === 0 ? C[0].v : slerp(C[idx - 1].v, C[idx].v, easeInOut(p)).v;
+    };
+
     let land = new Float32Array(0);
 
-    let lon0 = C[0].lo;
-    let lat0 = C[0].la * 0.7;
-    let idx = 0;
-    let t0: number | null = null;
+    // Camera, as longitude and latitude with velocities for the spring and for flicks.
+    let lon0 = Math.atan2(C[0].v[0], C[0].v[2]);
+    let lat0 = Math.asin(C[0].v[1]) * 0.7;
+    let vLon = 0;
+    let vLat = 0;
+    let spinning = false;
+
+    let clock = 0;
     let prevNow = 0;
+    let done = false;
     let hold = 0;
-    let drag: { x: number; y: number } | null = null;
+    let drag: { x: number; y: number; t: number } | null = null;
+    let downAt: { x: number; y: number } | null = null;
     let cx = 0;
     let cy = 0;
     let R = 1;
-    let shown = -1;
-    /** The tour has reached the last city; the camera stops and the full route stays. */
-    let done = false;
-    /** Pin under the pointer, or -1. */
-    let hover = -1;
-    let downAt: { x: number; y: number } | null = null;
 
-    const colors = { dot: "", fg: "", coral: "", font: "" };
+    /** Pin under the pointer or picked with the keyboard, or -1. */
+    let hover = -1;
+    /** Last hovered pin, kept while its highlight fades out. */
+    let focusPin = -1;
+    let focusAmt = 0;
+    /** Pin the camera turns to after a keyboard pick, or -1. */
+    let aim = -1;
+
+    const colors = { dot: "", coral: "" };
     const readColors = () => {
       colors.dot = cssVar("--dot");
-      colors.fg = cssVar("--fg");
       colors.coral = cssVar("--c-rgb");
-      colors.font = `500 13px ${getComputedStyle(canvas).fontFamily}`;
     };
     readColors();
 
-    const setLabel = (i: number) => {
-      if (i === shown || !labelRef.current) return;
-      shown = i;
-      labelRef.current.textContent = stopLabel(C[i]);
+    // ---- Caption under the globe, crossfaded between stops ----
+    let captionIdx = 0;
+    let captionTimer = 0;
+    const setCaption = (i: number) => {
+      const el = captionRef.current;
+      if (i === captionIdx || !el) return;
+      captionIdx = i;
+      window.clearTimeout(captionTimer);
+      if (reduce) {
+        el.textContent = stopLabel(C[i]);
+        return;
+      }
+      el.style.opacity = "0";
+      captionTimer = window.setTimeout(() => {
+        el.textContent = stopLabel(C[captionIdx]);
+        el.style.opacity = "1";
+      }, CAPTION_FADE);
+    };
+
+    // ---- HTML labels ----
+    const makeLabel = (el: HTMLElement): Label => ({ el, pin: -1, w: 0, h: 0, x: 0, y: 0, shown: 0, from: null, movedAt: 0 });
+    const tag = makeLabel(tagEl);
+    const tip = makeLabel(tipEl);
+
+    /** City on the first line, then one stay per line. */
+    const fill = (l: Label, lines: string[]) => {
+      l.el.replaceChildren(
+        ...lines.map((text, i) => {
+          const line = document.createElement("span");
+          line.className = i === 0 ? "block font-medium text-fg" : "block";
+          line.textContent = text;
+          return line;
+        }),
+      );
+      l.w = l.el.offsetWidth;
+      l.h = l.el.offsetHeight;
+    };
+
+    /** Points the label at a pin, gliding from its old spot when it was already showing. */
+    const retarget = (l: Label, pin: number, lines: () => string[]) => {
+      if (pin === l.pin || pin < 0) return;
+      l.from = l.shown > 0.05 && !reduce ? [l.x, l.y] : null;
+      l.movedAt = performance.now();
+      l.pin = pin;
+      fill(l, lines());
+    };
+
+    /**
+     * Places a label beside its pin. Tries right, above, below, then left (left last keeps it off the
+     * text column), takes the first side that fits the viewport and clamps it inside. Fades with
+     * `want` and with the pin's distance from the horizon.
+     */
+    const place = (l: Label, pt: Vec | null, want: boolean, dt: number) => {
+      l.shown = reduce ? (want ? 1 : 0) : approach(l.shown, want ? 1 : 0, dt, LABEL_IN, LABEL_OUT);
+      const horizon = pt ? clamp01((pt[2] - 0.02) / 0.16) : 0;
+      const alpha = l.shown * horizon;
+      if (!pt || alpha <= 0.01) {
+        l.el.style.visibility = "hidden";
+        return;
+      }
+      const r = canvas.getBoundingClientRect();
+      const vw = document.documentElement.clientWidth;
+      const vh = window.innerHeight;
+      const ax = r.left + pt[0];
+      const ay = r.top + pt[1];
+      const { w, h } = l;
+      const sides: [number, number][] = [
+        [ax + GAP, ay - h / 2],
+        [ax - w / 2, ay - GAP - h],
+        [ax - w / 2, ay + GAP],
+        [ax - GAP - w, ay - h / 2],
+      ];
+      const fits = ([x, y]: [number, number]) => x >= EDGE && x + w <= vw - EDGE && y >= EDGE && y + h <= vh - EDGE;
+      let [x, y] = sides.find(fits) ?? sides[0];
+      x = Math.min(Math.max(x, EDGE), vw - EDGE - w) - r.left;
+      y = Math.min(Math.max(y, EDGE), vh - EDGE - h) - r.top;
+      if (l.from) {
+        const k = easeOut(clamp01((performance.now() - l.movedAt) / LABEL_IN));
+        x = l.from[0] + (x - l.from[0]) * k;
+        y = l.from[1] + (y - l.from[1]) * k;
+        if (k >= 1) l.from = null;
+      }
+      l.x = x;
+      l.y = y;
+      // Slides up a few pixels as it fades in.
+      const lift = (1 - l.shown) * 4;
+      l.el.style.transform = `translate3d(${Math.round(x)}px,${Math.round(y + lift)}px,0)`;
+      l.el.style.opacity = alpha.toFixed(3);
+      l.el.style.visibility = "visible";
     };
 
     const proj = (v: Vec, k = 1): Vec => {
@@ -132,36 +308,58 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
       return [cx + x * R * k, cy - y * R * k, z2];
     };
 
-    const arc = (ctx: CanvasRenderingContext2D, j: number, upto: number, alpha: number) => {
-      const a = C[j - 1].v;
-      const b = C[j].v;
-      ctx.beginPath();
-      let pen = false;
-      for (let s = 0; s <= ARC_STEPS; s++) {
-        const k = s / ARC_STEPS;
-        if (k > upto) break;
-        const m = slerp(a, b, k);
-        const lift = 1 + (0.06 + bump[j] + (0.22 * m.w) / Math.PI) * Math.sin(Math.PI * k);
-        const p = proj(m.v, lift);
-        // Lifted points stay visible past the limb; hide only what is behind the globe's disc.
-        if (p[2] < 0 && (p[0] - cx) ** 2 + (p[1] - cy) ** 2 < R * R) {
-          pen = false;
-          continue;
-        }
-        if (pen) ctx.lineTo(p[0], p[1]);
-        else {
-          ctx.moveTo(p[0], p[1]);
-          pen = true;
-        }
-      }
-      ctx.strokeStyle = `rgba(${colors.coral},${alpha})`;
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
+    /** Point on leg j at fraction k, lifted off the surface, or null when the globe hides it. */
+    const legPoint = (j: number, k: number): Vec | null => {
+      const m = slerp(C[j - 1].v, C[j].v, k);
+      const lift = 1 + (0.06 + bump[j] + (0.22 * m.w) / Math.PI) * Math.sin(Math.PI * k);
+      const p = proj(m.v, lift);
+      // Lifted points stay visible past the limb; hide only what is behind the globe's disc.
+      return p[2] < 0 && (p[0] - cx) ** 2 + (p[1] - cy) ** 2 < R * R ? null : p;
     };
 
-    const draw = ({ ctx, w, h }: Surface, p: number, all: boolean) => {
-      const { dot, fg, coral } = colors;
+    /** Strokes leg j from fraction a to b. With `fade`, alpha ramps up toward b (the head). */
+    const strokeLeg = (ctx: CanvasRenderingContext2D, j: number, a: number, b: number, alpha: number, fade = false) => {
+      if (b <= a) return;
+      const n = Math.max(2, Math.ceil((b - a) * ARC_STEPS));
+      let prev: Vec | null = legPoint(j, a);
+      if (!fade) ctx.beginPath();
+      for (let s = 1; s <= n; s++) {
+        const k = a + ((b - a) * s) / n;
+        const pt = legPoint(j, k);
+        if (prev && pt) {
+          if (fade) {
+            ctx.beginPath();
+            ctx.strokeStyle = `rgba(${colors.coral},${(alpha * (s / n) ** 1.6).toFixed(3)})`;
+            ctx.moveTo(prev[0], prev[1]);
+            ctx.lineTo(pt[0], pt[1]);
+            ctx.stroke();
+          } else {
+            if (s === 1 || !prev) ctx.moveTo(prev[0], prev[1]);
+            ctx.lineTo(pt[0], pt[1]);
+          }
+        } else if (!fade && pt) {
+          ctx.moveTo(pt[0], pt[1]);
+        }
+        prev = pt;
+      }
+      if (!fade) {
+        ctx.strokeStyle = `rgba(${colors.coral},${alpha.toFixed(3)})`;
+        ctx.stroke();
+      }
+    };
+
+    const draw = ({ ctx, w, h }: Surface, dt: number) => {
+      const { dot, coral } = colors;
+      const t = done ? Math.max(clock, tourEnd) : clock;
+      const { idx, p } = done ? { idx: last, p: 1 } : at(t);
+      const now = performance.now();
       ctx.clearRect(0, 0, w, h);
+
+      // Highlight for the hovered place: its legs brighten, everything else dims a little.
+      if (hover >= 0) focusPin = hover;
+      focusAmt = reduce ? (hover >= 0 ? 1 : 0) : approach(focusAmt, hover >= 0 ? 1 : 0, dt, 150, 220);
+      if (focusAmt <= 0) focusPin = -1;
+      const dim = 1 - 0.45 * focusAmt;
 
       const g = ctx.createRadialGradient(cx - R * 0.3, cy - R * 0.35, R * 0.1, cx, cy, R);
       g.addColorStop(0, `rgba(${dot},.10)`);
@@ -181,119 +379,159 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
         ctx.fillRect(q[0] - 0.9, q[1] - 0.9, 1.9, 1.9);
       }
 
-      const lastLeg = all ? last : idx;
-      for (let j = 1; j <= lastLeg; j++) {
-        const live = j === idx && !all;
-        arc(ctx, j, live ? p : 1, live ? 0.95 : 0.32);
+      // Legs: finished ones rest (after cooling down from bright), the live one has a head and tail.
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = "round";
+      for (let j = 1; j <= idx; j++) {
+        const linked = focusPin >= 0 && (pinOf[j - 1] === focusPin || pinOf[j] === focusPin);
+        const rest = linked ? REST_ALPHA + (0.85 - REST_ALPHA) * focusAmt : REST_ALPHA * dim;
+        if (j < idx || p >= 1) {
+          const cool = reduce ? 1 : easeOut(clamp01((t - landed[j]) / LEG_COOL));
+          strokeLeg(ctx, j, 0, 1, Math.max(rest, LIVE_ALPHA + (REST_ALPHA - LIVE_ALPHA) * cool));
+        } else {
+          const e = easeInOut(p);
+          strokeLeg(ctx, j, 0, e, rest);
+          strokeLeg(ctx, j, Math.max(0, e - TAIL), e, LIVE_ALPHA, true);
+          const head = legPoint(j, e);
+          if (head) {
+            ctx.fillStyle = `rgba(${coral},1)`;
+            ctx.beginPath();
+            ctx.arc(head[0], head[1], 2.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
       }
 
-      const seenPin = P.map(() => false);
-      for (let n = 0; n < C.length; n++) {
-        if (all || n < idx || (n === idx && p >= 1) || n === 0) seenPin[pinOf[n]] = true;
+      // Pins: pop in with a small spring and one soft ripple when the head lands.
+      const arrivedAt = P.map(() => -Infinity);
+      const firstAt = P.map(() => Infinity);
+      for (let n = 0; n <= last; n++) {
+        const reached = n === 0 || n < idx || (n === idx && p >= 1);
+        if (reached || done) {
+          arrivedAt[pinOf[n]] = Math.max(arrivedAt[pinOf[n]], landed[n]);
+          firstAt[pinOf[n]] = Math.min(firstAt[pinOf[n]], landed[n]);
+        }
       }
       for (let n = 0; n < P.length; n++) {
         const pt = proj(P[n].v);
         if (pt[2] < 0) continue;
-        const seen = seenPin[n];
-        ctx.fillStyle = seen ? `rgba(${coral},1)` : `rgba(${dot},.5)`;
+        const seen = firstAt[n] !== Infinity;
+        const isFocus = n === focusPin;
+        let r = 2.2;
+        let a = 0.5 * dim;
+        if (seen) {
+          const pop = reduce || done ? 1 : popIn((t - firstAt[n]) / 1000);
+          r = 2.2 + 1.2 * pop + (isFocus ? 1.8 * focusAmt : 0);
+          a = isFocus ? 1 : 1 - 0.35 * focusAmt;
+          const since = t - arrivedAt[n];
+          if (!reduce && !done && since >= 0 && since < 900) {
+            const k = since / 900;
+            ctx.strokeStyle = `rgba(${coral},${(0.5 * (1 - k)).toFixed(3)})`;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(pt[0], pt[1], 4 + 20 * easeOut(k), 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+        if (isFocus && focusAmt > 0) {
+          ctx.fillStyle = `rgba(${coral},${(0.16 * focusAmt).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(pt[0], pt[1], 12 * (0.7 + 0.3 * focusAmt), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = seen ? `rgba(${coral},${a.toFixed(3)})` : `rgba(${dot},${a.toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(pt[0], pt[1], seen ? 3.4 : 2.2, 0, Math.PI * 2);
+        ctx.arc(pt[0], pt[1], r, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      const curIdx = all ? last : idx;
-      const curPin = pinOf[curIdx];
-      const cur = proj(C[curIdx].v);
-      if ((p >= 1 || all) && cur[2] > 0) {
-        const pulse = reduce ? 9 : 8 + 5 * Math.abs(Math.sin(performance.now() / 500));
+      // Ring on the current stop: pulses while touring, slows to a gentle breath at the end.
+      const curPin = pinOf[idx];
+      const cur = proj(C[idx].v);
+      const arrived = p >= 1;
+      if (arrived && cur[2] > 0) {
+        const ring = reduce ? 9 : done ? 9 + 2.5 * Math.sin(now / 900) : 8 + 5 * Math.abs(Math.sin(now / 500));
         ctx.strokeStyle = `rgba(${coral},.55)`;
         ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.arc(cur[0], cur[1], pulse, 0, Math.PI * 2);
+        ctx.arc(cur[0], cur[1], ring, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.font = colors.font;
-        ctx.fillStyle = fg;
-        if (hover !== curPin) ctx.fillText(C[curIdx].name, cur[0] + 16, cur[1] + 4);
       }
 
-      if (hover >= 0) {
-        const pin = P[hover];
-        const hp = proj(pin.v);
-        if (hp[2] >= 0) {
-          if (hover !== curPin) {
-            ctx.strokeStyle = `rgba(${coral},.55)`;
-            ctx.lineWidth = 1.4;
-            ctx.beginPath();
-            ctx.arc(hp[0], hp[1], 7, 0, Math.PI * 2);
-            ctx.stroke();
-          }
-          // Name, then one line per stay. Flip to the left near the right edge.
-          ctx.font = colors.font;
-          const lines = [pin.name, ...pin.lines];
-          const tw = Math.max(...lines.map((l) => ctx.measureText(l).width));
-          const left = hp[0] + 16 + tw > w;
-          const x = left ? hp[0] - 16 - tw : hp[0] + 16;
-          const y0 = Math.min(Math.max(hp[1] + 4 - ((lines.length - 1) * 16) / 2, 14), h - (lines.length - 1) * 16 - 4);
-          lines.forEach((l, i) => {
-            ctx.fillStyle = i === 0 ? fg : `rgba(${dot},.85)`;
-            ctx.fillText(l, x, y0 + i * 16);
-          });
-        }
+      // Labels: the current city's name, and the full card for the hovered or focused pin.
+      retarget(tag, curPin, () => [P[curPin].name]);
+      const tipOn = hover >= 0;
+      if (tipOn) retarget(tip, hover, () => [P[hover].name, ...P[hover].lines]);
+      const tagReady = arrived && (reduce || done || t - landed[idx] >= LABEL_DELAY);
+      place(tag, cur, tagReady && !tipOn && tip.shown < 0.5, dt);
+      place(tip, tip.pin >= 0 ? proj(P[tip.pin].v) : null, tipOn, dt);
+
+      setCaption(arrived ? idx : Math.max(0, idx - 1));
+    };
+
+    /** Critically damped spring toward a point on the globe, independent of frame rate. */
+    const springTo = (v: Vec, dtMs: number) => {
+      const tLon = lon0 + wrapAngle(Math.atan2(v[0], v[2]) - lon0);
+      const tLat = Math.asin(v[1]) * 0.7;
+      let left = Math.min(dtMs, 100) / 1000;
+      while (left > 0) {
+        const h = Math.min(left, 1 / 120);
+        vLon += (CAMERA_W * CAMERA_W * (tLon - lon0) - 2 * CAMERA_W * vLon) * h;
+        vLat += (CAMERA_W * CAMERA_W * (tLat - lat0) - 2 * CAMERA_W * vLat) * h;
+        lon0 += vLon * h;
+        lat0 += vLat * h;
+        left -= h;
       }
+    };
+
+    /** A flick keeps spinning and slows down smoothly. */
+    const coast = (dtMs: number) => {
+      const s = Math.min(dtMs, 100) / 1000;
+      lon0 += vLon * s;
+      lat0 = Math.max(-1.2, Math.min(1.2, lat0 + vLat * s));
+      const k = Math.exp(-SPIN_DECAY * s);
+      vLon *= k;
+      vLat *= k;
+      if (Math.abs(vLon) + Math.abs(vLat) < 0.02) {
+        spinning = false;
+        vLon = 0;
+        vLat = 0;
+      }
+    };
+
+    const frame = (s: Surface, now: number) => {
+      // After a pause (off screen, hidden tab) carry on where we left off.
+      const dt = prevNow ? Math.min(now - prevNow, 100) : 16.7;
+      prevNow = now;
+      clock += dt;
+      if (!done && clock >= tourEnd) {
+        // Tour finished: everything stays drawn and the globe is the visitor's.
+        done = true;
+      }
+
+      if (drag) {
+        // Position follows the pointer directly; velocity is tracked in the move handler.
+      } else if (spinning) {
+        coast(dt);
+      } else if (aim >= 0) {
+        springTo(P[aim].v, dt);
+      } else if (!done && now > hold) {
+        springTo(routePoint(clock + LEAD), dt);
+      } else {
+        vLon = 0;
+        vLat = 0;
+      }
+      draw(s, dt);
     };
 
     const paintStill = (s: Surface) => {
       if (!done) {
         done = true;
+        clock = tourEnd;
         lon0 = -72 * D;
         lat0 = 12 * D;
       }
-      setLabel(last);
-      draw(s, 1, true);
-    };
-
-    const frame = (s: Surface, now: number) => {
-      // Resume where we left off after the loop was paused.
-      const dt = prevNow ? now - prevNow : 16.7;
-      if (t0 !== null && dt > 250) t0 += dt;
-      prevNow = now;
-      if (done) {
-        draw(s, 1, true);
-        return;
-      }
-      if (t0 === null) t0 = now;
-
-      let el = now - t0;
-      let p = idx === 0 ? 1 : Math.min(el / TRAVEL, 1);
-      if (idx === last && el > TRAVEL + STAY) {
-        // Tour finished: leave everything drawn and hand the globe to the visitor.
-        done = true;
-        setLabel(last);
-        draw(s, 1, true);
-        return;
-      }
-      if (el > (idx === 0 ? STAY : TRAVEL + STAY)) {
-        idx = (idx + 1) % C.length;
-        t0 = now;
-        el = 0;
-        p = idx === 0 ? 1 : 0;
-        setLabel(idx === 0 ? 0 : idx - 1);
-      }
-      if (p >= 1) setLabel(idx);
-
-      if (!drag && now > hold) {
-        const eased = p < 1 ? p * p * (3 - 2 * p) : 1;
-        const tv = idx === 0 ? C[0].v : slerp(C[idx - 1].v, C[idx].v, eased).v;
-        const tlo = Math.atan2(tv[0], tv[2]);
-        const tla = Math.asin(tv[1]) * 0.7;
-        let d = tlo - lon0;
-        d = Math.atan2(Math.sin(d), Math.cos(d));
-        // Same feel as 6% per frame at 60fps, independent of refresh rate.
-        const k = 1 - Math.pow(0.94, Math.min(dt, 100) / 16.7);
-        lon0 += d * k;
-        lat0 += (tla - lat0) * k;
-      }
-      draw(s, p, false);
+      draw(s, 1000);
     };
 
     const loop = createCanvasLoop(canvas, {
@@ -303,7 +541,7 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
         cx = w / 2;
         cy = h / 2;
       },
-      paint: (s) => (reduce ? paintStill(s) : draw(s, done || idx === 0 ? 1 : 0, done)),
+      paint: (s) => (reduce ? paintStill(s) : draw(s, 0)),
       frame,
     });
 
@@ -312,12 +550,12 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
       const r = canvas.getBoundingClientRect();
       const x = e.clientX - r.left;
       const y = e.clientY - r.top;
-      const reach = e.pointerType === "mouse" ? 10 : 18;
+      const reach = e.pointerType === "mouse" ? HIT_MOUSE : HIT_TOUCH;
       let best = -1;
       let bestD = reach * reach;
       for (let n = 0; n < P.length; n++) {
         const pt = proj(P[n].v);
-        if (pt[2] < 0) continue;
+        if (pt[2] < 0.05) continue;
         const d = (pt[0] - x) ** 2 + (pt[1] - y) ** 2;
         if (d < bestD) {
           bestD = d;
@@ -332,40 +570,101 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
       loop.invalidate();
     };
 
+    // Keyboard: arrows step through the places in route order, Home and End jump, Escape clears.
+    const STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+    const onKey = (e: KeyboardEvent) => {
+      let n: number;
+      if (e.key in STEP) {
+        const k = STEP[e.key];
+        n = hover < 0 ? (k > 0 ? 0 : P.length - 1) : (hover + k + P.length) % P.length;
+      } else if (e.key === "Home") n = 0;
+      else if (e.key === "End") n = P.length - 1;
+      else if (e.key === "Escape") n = -1;
+      else return;
+      e.preventDefault();
+      aim = n;
+      spinning = false;
+      if (n >= 0 && reduce) {
+        // No animation loop to turn the camera, so jump straight there.
+        lon0 = Math.atan2(P[n].v[0], P[n].v[2]);
+        lat0 = Math.asin(P[n].v[1]) * 0.7;
+      }
+      setHover(n);
+      loop.invalidate();
+      if (liveRef.current) liveRef.current.textContent = n >= 0 ? [P[n].name, ...P[n].lines].join(". ") : "";
+    };
+    const onBlur = () => {
+      aim = -1;
+      setHover(-1);
+    };
+
     const onDown = (e: PointerEvent) => {
-      drag = { x: e.clientX, y: e.clientY };
+      aim = -1;
+      spinning = false;
+      vLon = 0;
+      vLat = 0;
+      drag = { x: e.clientX, y: e.clientY, t: performance.now() };
       downAt = { x: e.clientX, y: e.clientY };
       canvas.setPointerCapture(e.pointerId);
+      canvas.style.cursor = "grabbing";
     };
     const onMove = (e: PointerEvent) => {
       if (!drag) {
-        if (e.pointerType === "mouse") setHover(pinAt(e));
+        if (e.pointerType === "mouse") {
+          const n = pinAt(e);
+          setHover(n);
+          canvas.style.cursor = n >= 0 ? "pointer" : "";
+        }
         return;
       }
-      lon0 -= (e.clientX - drag.x) / R;
-      lat0 = Math.max(-1.2, Math.min(1.2, lat0 + (e.clientY - drag.y) / R));
-      drag = { x: e.clientX, y: e.clientY };
-      hold = performance.now() + 2500;
+      const now = performance.now();
+      const dLon = -(e.clientX - drag.x) / R;
+      const dLat = (e.clientY - drag.y) / R;
+      lon0 += dLon;
+      lat0 = Math.max(-1.2, Math.min(1.2, lat0 + dLat));
+      // Smoothed velocity in rad/s for the flick.
+      const s = Math.max(now - drag.t, 1) / 1000;
+      vLon = vLon * 0.6 + (dLon / s) * 0.4;
+      vLat = vLat * 0.6 + (dLat / s) * 0.4;
+      drag = { x: e.clientX, y: e.clientY, t: now };
+      hold = now + 2500;
       if (reduce) loop.invalidate();
     };
     const onUp = (e: PointerEvent) => {
+      const tap = downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6;
       // A tap without a drag picks the pin under the finger.
-      if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6) setHover(pinAt(e));
+      if (tap) setHover(pinAt(e));
+      // Keep spinning only if the pointer was still moving when released.
+      const fresh = drag && performance.now() - drag.t < 80;
+      spinning = !reduce && !tap && !!fresh && Math.abs(vLon) + Math.abs(vLat) > 0.3;
+      if (!spinning) {
+        vLon = 0;
+        vLat = 0;
+      }
+      hold = performance.now() + 2500;
       drag = null;
       downAt = null;
+      canvas.style.cursor = "";
     };
     const onCancel = () => {
       drag = null;
       downAt = null;
+      canvas.style.cursor = "";
     };
     const onLeave = (e: PointerEvent) => {
-      if (e.pointerType === "mouse") setHover(-1);
+      if (e.pointerType === "mouse" && document.activeElement !== canvas) setHover(-1);
     };
+    // Labels are placed in viewport terms, so refresh them when the page scrolls under a still globe.
+    const onScroll = () => loop.invalidate();
+
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerup", onUp);
     canvas.addEventListener("pointercancel", onCancel);
     canvas.addEventListener("pointerleave", onLeave);
+    canvas.addEventListener("keydown", onKey);
+    canvas.addEventListener("blur", onBlur);
+    window.addEventListener("scroll", onScroll, { passive: true });
 
     const stopTheme = onThemeChange(() => {
       readColors();
@@ -391,7 +690,9 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
       });
 
     document.fonts?.ready.then(() => {
-      readColors();
+      // Remeasure the labels once the mono font is in.
+      tag.pin = -1;
+      tip.pin = -1;
       loop.invalidate();
     });
 
@@ -399,24 +700,34 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
       abort.abort();
       loop.destroy();
       stopTheme();
+      window.clearTimeout(captionTimer);
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onCancel);
       canvas.removeEventListener("pointerleave", onLeave);
+      canvas.removeEventListener("keydown", onKey);
+      canvas.removeEventListener("blur", onBlur);
+      window.removeEventListener("scroll", onScroll);
     };
   }, [stops, reduce]);
 
   return (
     <figure className={`relative m-0 w-full min-w-0 ${className}`}>
-      <canvas
-        ref={canvasRef}
-        role="img"
-        aria-label={label}
-        className="block aspect-square w-full cursor-grab touch-pan-y font-mono active:cursor-grabbing"
-      />
+      <div className="relative">
+        <canvas
+          ref={canvasRef}
+          role="img"
+          tabIndex={0}
+          aria-label={`${label}. Use the arrow keys to step through the places.`}
+          className="block aspect-square w-full cursor-grab touch-pan-y rounded-full"
+        />
+        <div ref={tagRef} aria-hidden="true" className={`${LABEL} text-fg`} />
+        <div ref={tipRef} aria-hidden="true" className={LABEL} />
+        <span ref={liveRef} aria-live="polite" className="sr-only" />
+      </div>
       <figcaption className="mt-1 text-center text-balance font-mono text-[13px] text-mut">
-        <b ref={labelRef} className="font-medium text-fg">
+        <b ref={captionRef} className="font-medium text-fg transition-opacity duration-[120ms] ease-out motion-reduce:transition-none">
           {stops[0] ? stopLabel(stops[0]) : ""}
         </b>
         <br />
