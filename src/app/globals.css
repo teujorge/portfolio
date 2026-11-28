@@ -2,11 +2,14 @@
 /* data-open, data-checked and friends, used by the components in components/ui. */
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@custom-variant dark (&:where(.dark, .dark *));
 
-/* Dark is the base. Light overrides below. next-themes sets data-theme on <html>. */
-:root,
-:root[data-theme="dark"] {
+/*
+ * next-themes puts a "dark" or "light" class on <html> before first paint.
+ * The theme toggle's view transition flips the "dark" class mid-transition, so
+ * everything keys off that one class: dark when present, light otherwise.
+ */
+:root {
   --bg: #090a0f;
   --card: #10121a;
   --fg: #eef0f7;
@@ -22,11 +25,11 @@
   color-scheme: dark;
 }
 
-:root[data-theme="light"] {
+:root:not(.dark) {
   --bg: #f5f5f8;
   --card: #ffffff;
   --fg: #10121a;
-  --mut: #5b6072;
+  --mut: #50556a;
   --line: #dfe1ea;
   --v: #5b3df0;
   --c: #e2501e;
@@ -271,6 +274,17 @@
       transform: translateY(1px);
     }
   }
+}
+
+/*
+ * During the theme wipe the new page is captured right after the class flips. Turn off color
+ * transitions for that moment so the capture shows the final colors, not the start of a fade.
+ */
+:root:active-view-transition-type(animate-ui-theme),
+:root:active-view-transition-type(animate-ui-theme) *,
+:root:active-view-transition-type(animate-ui-theme) *::before,
+:root:active-view-transition-type(animate-ui-theme) *::after {
+  transition: none !important;
 }
 
 @keyframes glow-drift {
