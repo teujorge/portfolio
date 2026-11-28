@@ -5,6 +5,8 @@ export type Experiment = {
   description: string;
   /** Card glow color. */
   accent: string;
+  /** False skips link prefetching for pages that should only load when opened. */
+  prefetch?: false;
 };
 
 export const experiments: Experiment[] = [
@@ -36,5 +38,12 @@ export const experiments: Experiment[] = [
     description: "Pick a random corner, jump halfway there, repeat. A fractal shows up.",
     accent: "#e84b9c",
   },
+  {
+    slug: "bubbles",
+    title: "Bubbles background",
+    kind: "npm package",
+    description: "A soft, drifting background I published on npm. Tune it live.",
+    accent: "#3fa7ff",
+    prefetch: false,
+  },
 ];
-

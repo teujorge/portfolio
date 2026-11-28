@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { createCanvasLoop, cssVar, onThemeChange, useReducedMotion, type Surface } from "@/lib/canvas";
+import { Slider } from "@/components/ui/slider";
 import { panel, smallBtn } from "../_components/styles";
 import { flockSize, spawn, step, type Boid, type Weights } from "./flock";
 
@@ -128,23 +129,25 @@ export function BoidsSim() {
         {SLIDERS.map(({ key, label, hint }) => (
           <div key={key} className="min-w-0">
             <div className="flex items-baseline justify-between gap-3">
-              <label htmlFor={`${id}-${key}`} className="text-sm font-medium">
+              <span id={`${id}-${key}`} className="text-sm font-medium">
                 {label}
-              </label>
-              <output htmlFor={`${id}-${key}`} className="font-mono text-sm text-mut tabular-nums">
+              </span>
+              <output aria-hidden="true" className="font-mono text-sm text-mut tabular-nums">
                 {weights[key].toFixed(1)}
               </output>
             </div>
-            <input
-              id={`${id}-${key}`}
-              type="range"
+            <Slider
               min={0}
               max={2}
               step={0.1}
-              value={weights[key]}
-              aria-describedby={`${id}-${key}-hint`}
-              onChange={(e) => setWeights((wt) => ({ ...wt, [key]: Number(e.target.value) }))}
-              className="mt-2 w-full accent-v"
+              value={[weights[key]]}
+              onValueChange={([v]) => setWeights((wt) => ({ ...wt, [key]: v }))}
+              thumbProps={{
+                "aria-labelledby": `${id}-${key}`,
+                "aria-describedby": `${id}-${key}-hint`,
+                "aria-valuetext": weights[key].toFixed(1),
+              }}
+              className="mt-1"
             />
             <p id={`${id}-${key}-hint`} className="mt-1 text-[13px] text-mut">
               {hint}

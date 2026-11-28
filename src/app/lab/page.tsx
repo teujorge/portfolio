@@ -5,7 +5,7 @@ import { experiments } from "./experiments";
 
 export const metadata: Metadata = pageMetadata({
   title: "Lab",
-  description: "Small things I build for fun: a flocking sim, snake, the Monty Hall problem and a chaos game fractal.",
+  description: "Small things I build for fun: a flocking sim, snake, the Monty Hall problem, a chaos game fractal and a bubbles background.",
   path: "/lab",
 });
 
@@ -24,6 +24,7 @@ export default function LabPage() {
           <li key={exp.slug} className="flex">
             <Link
               href={`/lab/${exp.slug}`}
+              prefetch={exp.prefetch}
               className="case w-full min-h-[200px]!"
               style={{ "--g": exp.accent } as React.CSSProperties}
             >
