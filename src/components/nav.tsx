@@ -7,10 +7,17 @@ export type NavItem = {
   optional?: boolean;
 };
 
-export function Nav({ logo, items }: { logo: string; items: NavItem[] }) {
+type NavProps = {
+  logo: string;
+  items: NavItem[];
+  /** Where the logo points. Defaults to the top of the current page. */
+  logoHref?: string;
+};
+
+export function Nav({ logo, items, logoHref = "#top" }: NavProps) {
   return (
     <nav aria-label="Main" className="flex flex-wrap items-center gap-x-[22px] gap-y-1.5 py-[22px] text-[14.5px]">
-      <a href="#top" className="mr-auto font-display text-xl font-bold tracking-tight">
+      <a href={logoHref} className="mr-auto font-display text-xl font-bold tracking-tight">
         {logo}
       </a>
       {items.map((item) => (
