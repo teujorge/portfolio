@@ -1,5 +1,3 @@
-import { profile } from "@/content/profile";
-
 export type Experiment = {
   slug: string;
   title: string;
@@ -40,7 +38,3 @@ export const experiments: Experiment[] = [
   },
 ];
 
-/** Page title used by every lab page. */
-export function labTitle(page?: string): string {
-  return page ? `${page} · Lab · ${profile.name}` : `Lab · ${profile.name}`;
-}

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { LabIntro } from "../_components/lab-intro";
-import { labTitle } from "../experiments";
+import { pageMetadata } from "../../_meta/seo";
 import { SnakeGame } from "./snake-game";
 
-export const metadata: Metadata = {
-  title: labTitle("Snake"),
+export const metadata: Metadata = pageMetadata({
+  title: "Snake · Lab",
   description: "The classic snake game. Play with the arrow keys, WASD, or swipe on a phone.",
-};
+  path: "/lab/snake",
+});
 
 export default function SnakePage() {
   return (

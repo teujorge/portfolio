@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { LabIntro } from "../_components/lab-intro";
-import { labTitle } from "../experiments";
+import { pageMetadata } from "../../_meta/seo";
 import { BoidsSim } from "./boids-sim";
 
-export const metadata: Metadata = {
-  title: labTitle("Boids"),
+export const metadata: Metadata = pageMetadata({
+  title: "Boids · Lab",
   description: "A flocking simulation. Each boid follows three rules: alignment, cohesion and separation.",
-};
+  path: "/lab/boids",
+});
 
 export default function BoidsPage() {
   return (

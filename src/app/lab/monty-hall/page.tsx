@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { LabIntro } from "../_components/lab-intro";
-import { labTitle } from "../experiments";
+import { pageMetadata } from "../../_meta/seo";
 import { MontyHallSim } from "./monty-hall-sim";
 
-export const metadata: Metadata = {
-  title: labTitle("Monty Hall"),
+export const metadata: Metadata = pageMetadata({
+  title: "Monty Hall · Lab",
   description: "Simulate thousands of Monty Hall games and see why switching doors wins about two thirds of the time.",
-};
+  path: "/lab/monty-hall",
+});
 
 export default function MontyHallPage() {
   return (

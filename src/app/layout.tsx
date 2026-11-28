@@ -4,6 +4,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { ThemeProvider } from "@/components/theme-provider";
 import { profile } from "@/content/profile";
+import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, OG_BASE, SITE_URL } from "./_meta/seo";
 import "./globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -27,9 +28,17 @@ const geistMono = Geist_Mono({
 const onVercel = process.env.VERCEL === "1";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(profile.links.site),
-  title: `${profile.name}, full-stack engineer`,
-  description: `${profile.name} builds web and mobile products end to end: React, Next.js, React Native, APIs and databases.`,
+  metadataBase: new URL(SITE_URL),
+  title: { default: DEFAULT_TITLE, template: `%s · ${profile.name}` },
+  description: DEFAULT_DESCRIPTION,
+  applicationName: profile.name,
+  authors: [{ name: profile.name, url: SITE_URL }],
+  creator: profile.name,
+  keywords: [profile.name, "full-stack engineer", "software engineer", "React", "Next.js", "React Native", "TypeScript"],
+  alternates: { canonical: "/" },
+  openGraph: { ...OG_BASE, url: "/", title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION },
+  twitter: { card: "summary_large_image", title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION },
+  robots: { index: true, follow: true },
 };
 
 export const viewport: Viewport = {

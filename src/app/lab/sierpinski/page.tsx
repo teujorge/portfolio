@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { LabIntro } from "../_components/lab-intro";
-import { labTitle } from "../experiments";
+import { pageMetadata } from "../../_meta/seo";
 import { TriangleSim } from "./triangle-sim";
 
-export const metadata: Metadata = {
-  title: labTitle("Sierpiński triangle"),
+export const metadata: Metadata = pageMetadata({
+  title: "Sierpiński triangle · Lab",
   description: "Draw the Sierpiński triangle with the chaos game: jump halfway to a random corner, over and over.",
-};
+  path: "/lab/sierpinski",
+});
 
 export default function SierpinskiPage() {
   return (

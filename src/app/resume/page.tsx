@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { displayUrl, monthRange, onResume, profile } from "@/content/profile";
+import { pageMetadata } from "../_meta/seo";
 import "./resume.css";
 
-export const metadata: Metadata = {
-  title: `Resume, ${profile.name}`,
+export const metadata: Metadata = pageMetadata({
+  title: "Resume",
   description: `Resume of ${profile.name}, ${profile.title}. Experience, projects, education and skills.`,
-  alternates: { canonical: "/resume" },
-};
+  path: "/resume",
+});
 
 export default function ResumePage() {
   const { name, title, location, email, links, summary } = profile;

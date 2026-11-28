@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { experiments, labTitle } from "./experiments";
+import { pageMetadata } from "../_meta/seo";
+import { experiments } from "./experiments";
 
-export const metadata: Metadata = {
-  title: labTitle(),
+export const metadata: Metadata = pageMetadata({
+  title: "Lab",
   description: "Small things I build for fun: a flocking sim, snake, the Monty Hall problem and a chaos game fractal.",
-};
+  path: "/lab",
+});
 
 export default function LabPage() {
   return (
