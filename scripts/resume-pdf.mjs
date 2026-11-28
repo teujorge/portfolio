@@ -51,9 +51,12 @@ function countPages(pdf) {
   return counts.length ? Math.max(...counts) : 0;
 }
 
-/** Chromium stamps creation and mod dates, so mask them before comparing two PDFs. */
+/**
+ * Chromium stamps creation and mod dates (and its Skia version as Producer), so mask those
+ * before comparing two PDFs. Same content then means same file, and CI commits nothing new.
+ */
 function withoutDates(pdf) {
-  return pdf.toString("latin1").replace(/\/(CreationDate|ModDate)\s*\([^)]*\)/g, "/$1()");
+  return pdf.toString("latin1").replace(/\/(CreationDate|ModDate|Producer)\s*\([^)]*\)/g, "/$1()");
 }
 
 async function main() {

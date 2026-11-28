@@ -43,7 +43,7 @@ npm run resume:pdf
 
 This prints `/resume` with Playwright Chromium to US Letter. If a server is already running on `http://localhost:3000` it uses that. Otherwise it builds the app, starts it on port 3123, and stops it afterwards. It fails if the PDF comes out longer than one page, and it leaves the file alone when only the PDF's internal timestamp would change.
 
-On every push to `main`, [`.github/workflows/resume-pdf.yml`](.github/workflows/resume-pdf.yml) runs the same script and commits the PDF back if it changed. Pushes that only touch the PDF don't trigger it again. You can also run it by hand from the Actions tab.
+`main` only takes changes through reviewed pull requests, so the PDF is built there. When a pull request to `main` changes anything the resume depends on, [`.github/workflows/resume-pdf.yml`](.github/workflows/resume-pdf.yml) runs the same script and commits the PDF to that pull request's branch if it changed, so the merge brings an up-to-date PDF along. You can also run it by hand from the Actions tab.
 
 The first local run may need the browser: `npx playwright install chromium`.
 
