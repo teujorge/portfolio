@@ -1,3 +1,4 @@
+import { CardArrow } from "@/components/card-arrow";
 import { Section } from "@/components/section";
 import { displayUrl, type CaseStudy } from "@/content/profile";
 
@@ -39,20 +40,7 @@ export function SelectedWork({ items }: { items: CaseStudy[] }) {
                 </li>
               ))}
             </ul>
-            {item.href && (
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                className="case-arrow absolute top-5 right-5 size-5 text-mut transition-[transform,color] duration-200 ease-out group-hover:text-fg"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M7 17 17 7M8 7h9v9" />
-              </svg>
-            )}
+            {item.href && <CardArrow />}
           </li>
         ))}
       </ul>

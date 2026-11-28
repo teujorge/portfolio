@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { preload } from "react-dom";
 import { placesSummary, stopLabel, type RouteStop } from "@/content/profile";
 import { createCanvasLoop, cssVar, onThemeChange, useReducedMotion, type Surface } from "@/lib/canvas";
+import { crossfade, label as labelMotion } from "@/lib/motion";
 
 const LAND_URL = "/data/land-dots.json";
 const D = Math.PI / 180;
@@ -27,9 +28,13 @@ const LIVE_ALPHA = 0.95;
 const LEG_COOL = 400;
 /** The city label appears this long after landing. */
 const LABEL_DELAY = 150;
-const LABEL_IN = 150;
-const LABEL_OUT = 100;
-const CAPTION_FADE = 120;
+/* Label and caption timing come from the shared Animate UI tokens, so the globe moves like the rest of the site. */
+const LABEL_IN = labelMotion.in.duration * 1000;
+const LABEL_OUT = labelMotion.out.duration * 1000;
+const LABEL_SHIFT = labelMotion.shift;
+/** Each half of the caption crossfade (out, then in). */
+const CAPTION_FADE = (crossfade.duration * 1000) / 2;
+const CAPTION_EASE = `cubic-bezier(${crossfade.ease.join(",")})`;
 /** Camera spring stiffness (rad/s). Critically damped, so it settles without overshoot. */
 const CAMERA_W = 7;
 /** How fast a flick decays, per second. */
@@ -290,9 +295,9 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
       l.x = x;
       l.y = y;
       // Slides up a few pixels as it fades in.
-      const lift = (1 - l.shown) * 4;
+      const lift = (1 - easeOut(l.shown)) * LABEL_SHIFT;
       l.el.style.transform = `translate3d(${Math.round(x)}px,${Math.round(y + lift)}px,0)`;
-      l.el.style.opacity = alpha.toFixed(3);
+      l.el.style.opacity = (easeOut(l.shown) * horizon).toFixed(3);
       l.el.style.visibility = "visible";
     };
 
@@ -727,7 +732,9 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
         <span ref={liveRef} aria-live="polite" className="sr-only" />
       </div>
       <figcaption className="mt-1 text-center text-balance font-mono text-[13px] text-mut">
-        <b ref={captionRef} className="font-medium text-fg transition-opacity duration-[120ms] ease-out motion-reduce:transition-none">
+        <b ref={captionRef} className="font-medium text-fg transition-opacity motion-reduce:transition-none"
+          style={{ transitionDuration: `${CAPTION_FADE}ms`, transitionTimingFunction: CAPTION_EASE }}
+        >
           {stops[0] ? stopLabel(stops[0]) : ""}
         </b>
         <br />
