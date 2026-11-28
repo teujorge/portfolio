@@ -22,14 +22,15 @@ export function ThemeToggle() {
           <button
             type="button"
             onClick={() => setTheme(next)}
-            className="group inline-flex items-center gap-2 rounded-full border border-line bg-card px-3.5 py-1.5 font-mono text-[12.5px] text-fg transition-[border-color,background-color] duration-300 hover:border-[color-mix(in_srgb,var(--fg)_35%,var(--line))]"
+            className="group inline-flex items-center gap-2 rounded-full border border-line bg-card px-3.5 py-1.5 max-[379px]:p-2 font-mono text-[12.5px] text-fg transition-[border-color,background-color] duration-300 hover:border-[color-mix(in_srgb,var(--fg)_35%,var(--line))]"
           >
             <span className="sr-only">Switch color theme</span>
             <span aria-hidden="true" className="relative inline-block size-3.5">
               <Sun className="absolute inset-0 size-3.5 opacity-0 transition-opacity duration-300 dark:opacity-100" />
               <Moon className="absolute inset-0 size-3.5 opacity-100 transition-opacity duration-300 dark:opacity-0" />
             </span>
-            <span aria-hidden="true" className="grid">
+            {/* Icon only on the narrowest phones so the nav stays on one line. */}
+            <span aria-hidden="true" className="grid max-[379px]:hidden">
               <span className="col-start-1 row-start-1 invisible dark:visible">Light</span>
               <span className="col-start-1 row-start-1 visible dark:invisible">Dark</span>
             </span>
