@@ -71,7 +71,7 @@ export function Hero({ visual = "earth" }: { visual?: HeroVisual }) {
           {earth && (
             <Earth
               stops={routeStops(profile)}
-              label={`Globe tracing the cities ${name} has lived in`}
+              label={`Globe tracing the cities ${name} has lived and worked in`}
               className="max-w-[340px] justify-self-center md:max-w-[460px]"
             />
           )}

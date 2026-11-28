@@ -24,8 +24,8 @@ export type Stay = {
   year: number;
   /** Year he left, when known. */
   end?: number;
-  /** The job or school from that period. */
-  ref?: { type: "experience" | "education"; id: string };
+  /** Jobs or schools from that period. Remote jobs attach to where he lived. */
+  refs?: { type: "experience" | "education"; id: string }[];
 };
 
 /** A stay resolved for the globe: where, when, and what he was doing there. */
@@ -36,7 +36,7 @@ export type RouteStop = {
   lat: number;
   lon: number;
   year: number;
-  /** Company or school name, when linked. */
+  /** Companies or schools from that period, e.g. "DTEK.ai, Sharpify (remote)". */
   note?: string;
   /** The last stay, where he lives now. */
   current: boolean;
@@ -66,6 +66,7 @@ export type Experience = {
   companyUrl?: string;
   /** Where he worked from, as the resume shows it. */
   location: string;
+  workMode: "onsite" | "remote";
   /** Where the company is based, when different from location. */
   companyLocation?: string;
   start: YearMonth;
@@ -171,7 +172,7 @@ export type Profile = {
     headline: string;
     lede: string;
   };
-  /** Copy for the "Where I've lived" section, shown when the earth is not in the hero. */
+  /** Copy for the "Where I've lived and worked" section, shown when the earth is not in the hero. */
   places: {
     label: string;
     headline: string;
@@ -221,7 +222,7 @@ export const profile = {
     lede: "Boids, Snake, Monty Hall, Sierpinski. This flock is the boids one, running live. Move your cursor through it.",
   },
   places: {
-    label: "Where I've lived",
+    label: "Where I've lived and worked",
     headline: "Grew up moving around.",
     lede: "The Americas, the Middle East and back. Drag the globe to spin it.",
   },
@@ -232,6 +233,7 @@ export const profile = {
       company: "Chargebacks911",
       companyUrl: "https://chargebacks911.com",
       location: "Clearwater, FL",
+      workMode: "onsite",
       start: { year: 2025, month: 6 },
       end: null,
       summary: "Modernizing a legacy chargebacks app across frontend, backend, APIs and database.",
@@ -253,6 +255,7 @@ export const profile = {
       company: "Sharpify",
       companyUrl: "https://sharpify.ai",
       location: "Remote",
+      workMode: "remote",
       companyLocation: "Potomac, MD",
       start: { year: 2024, month: 7 },
       end: { year: 2025, month: 6 },
@@ -269,6 +272,7 @@ export const profile = {
       company: "DTEK.ai",
       companyUrl: "https://dtek.ai",
       location: "Remote",
+      workMode: "remote",
       companyLocation: "Dubai, UAE",
       start: { year: 2023, month: 4 },
       end: { year: 2024, month: 7 },
@@ -294,6 +298,7 @@ export const profile = {
       company: "Honeywell Aerospace",
       companyUrl: "https://aerospace.honeywell.com",
       location: "Clearwater, FL",
+      workMode: "onsite",
       start: { year: 2020, month: 10 },
       end: { year: 2022, month: 3 },
       summary: "Modernized aerospace test software used on the factory floor.",
@@ -311,6 +316,7 @@ export const profile = {
       company: "BendixKing",
       companyUrl: "https://www.bendixking.com",
       location: "Albuquerque, NM",
+      workMode: "onsite",
       start: { year: 2019 },
       end: { year: 2019 },
       summary: "Integration testing for avionics software builds.",
@@ -532,6 +538,7 @@ export const profile = {
     { id: "mexico-city", name: "Mexico City", country: "Mexico", lat: 19.43, lon: -99.13 },
     { id: "boston", name: "Boston", country: "USA", lat: 42.36, lon: -71.06 },
     { id: "burlington", name: "Burlington", country: "USA", lat: 44.48, lon: -73.21 },
+    { id: "albuquerque", name: "Albuquerque", country: "USA", lat: 35.08, lon: -106.65 },
     { id: "clearwater", name: "Clearwater", country: "USA", lat: 27.97, lon: -82.8 },
   ],
   stays: [
@@ -539,13 +546,22 @@ export const profile = {
     { place: "salvador", year: 1999, end: 2000 },
     { place: "bogota", year: 2000, end: 2004 },
     { place: "quito", year: 2004, end: 2008 },
-    { place: "abu-dhabi", year: 2008, end: 2015, ref: { type: "education", id: "acs" } },
-    { place: "mexico-city", year: 2015, end: 2016, ref: { type: "education", id: "asf" } },
+    { place: "abu-dhabi", year: 2008, end: 2015, refs: [{ type: "education", id: "acs" }] },
+    { place: "mexico-city", year: 2015, end: 2016, refs: [{ type: "education", id: "asf" }] },
     { place: "boston", year: 2016, end: 2017 },
-    { place: "burlington", year: 2017, end: 2020, ref: { type: "education", id: "uvm" } },
-    { place: "clearwater", year: 2020, end: 2022, ref: { type: "experience", id: "honeywell" } },
-    { place: "salvador", year: 2022, end: 2025 },
-    { place: "clearwater", year: 2025, ref: { type: "experience", id: "chargebacks911" } },
+    { place: "burlington", year: 2017, end: 2020, refs: [{ type: "education", id: "uvm" }] },
+    { place: "albuquerque", year: 2019, end: 2019, refs: [{ type: "experience", id: "bendixking" }] },
+    { place: "clearwater", year: 2020, end: 2022, refs: [{ type: "experience", id: "honeywell" }] },
+    {
+      place: "salvador",
+      year: 2022,
+      end: 2025,
+      refs: [
+        { type: "experience", id: "dtek" },
+        { type: "experience", id: "sharpify" },
+      ],
+    },
+    { place: "clearwater", year: 2025, refs: [{ type: "experience", id: "chargebacks911" }] },
   ],
 } satisfies Profile;
 
@@ -565,12 +581,20 @@ export function routeStops(p: Pick<Profile, "locations" | "stays" | "experience"
   p.stays.forEach((stay, i) => {
     const loc = p.locations.find((l) => l.id === stay.place);
     if (!loc) return;
-    const ref = stay.ref;
-    const note = !ref
+    const linked = (stay.refs ?? []).flatMap((ref) => {
+      if (ref.type === "education") {
+        const school = p.education.find((e) => e.id === ref.id);
+        return school ? [{ name: school.school, remote: false }] : [];
+      }
+      const job = p.experience.find((e) => e.id === ref.id);
+      return job ? [{ name: job.company, remote: job.workMode === "remote" }] : [];
+    });
+    const allRemote = linked.length > 0 && linked.every((l) => l.remote);
+    const note = !linked.length
       ? undefined
-      : ref.type === "experience"
-        ? p.experience.find((e) => e.id === ref.id)?.company
-        : p.education.find((e) => e.id === ref.id)?.school;
+      : allRemote
+        ? `${linked.map((l) => l.name).join(", ")} (remote)`
+        : linked.map((l) => (l.remote ? `${l.name} (remote)` : l.name)).join(", ");
     stops.push({
       place: loc.id,
       name: loc.name,

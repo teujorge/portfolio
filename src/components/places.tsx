@@ -17,7 +17,7 @@ export function Places({ places, stops, name }: PlacesProps) {
         </div>
         <Earth
           stops={stops}
-          label={`Globe tracing the cities ${name} has lived in`}
+          label={`Globe tracing the cities ${name} has lived and worked in`}
           className="max-w-[340px] justify-self-center md:max-w-[420px]"
         />
       </div>
