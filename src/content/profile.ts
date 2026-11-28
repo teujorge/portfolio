@@ -614,7 +614,7 @@ export function stopLabel(stop: RouteStop): string {
 export function placesSummary(stops: RouteStop[]): string {
   const places = new Set(stops.map((s) => s.place)).size;
   const countries = new Set(stops.map((s) => s.country)).size;
-  return `${places} cities, ${countries} countries.`;
+  return `${places} ${places === 1 ? "city" : "cities"}, ${countries} ${countries === 1 ? "country" : "countries"}.`;
 }
 
 /** "2025 – now", "2024 – 2025", or "2020" when it starts and ends the same year. */

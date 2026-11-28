@@ -113,6 +113,7 @@ type Label = {
 export function Earth({ stops, note, label = "Globe showing a route between cities", className = "" }: EarthProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const captionRef = useRef<HTMLElement>(null);
+  const countRef = useRef<HTMLSpanElement>(null);
   const tagRef = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const liveRef = useRef<HTMLSpanElement>(null);
@@ -211,21 +212,31 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
     readColors();
 
     // ---- Caption under the globe, crossfaded between stops ----
-    let captionIdx = 0;
+    /** -1 until the first frame, which sets the caption and count without a fade. */
+    let captionIdx = -1;
     let captionTimer = 0;
     const setCaption = (i: number) => {
       const el = captionRef.current;
       if (i === captionIdx || !el) return;
+      const first = captionIdx < 0;
       captionIdx = i;
       window.clearTimeout(captionTimer);
-      if (reduce) {
+      // The place count ticks up with the caption.
+      const count = placesSummary(stops.slice(0, i + 1));
+      if (reduce || first) {
         el.textContent = stopLabel(C[i]);
+        if (countRef.current) countRef.current.textContent = count;
         return;
       }
       el.style.opacity = "0";
+      if (countRef.current) countRef.current.style.opacity = "0";
       captionTimer = window.setTimeout(() => {
         el.textContent = stopLabel(C[captionIdx]);
         el.style.opacity = "1";
+        if (countRef.current) {
+          countRef.current.textContent = placesSummary(stops.slice(0, captionIdx + 1));
+          countRef.current.style.opacity = "1";
+        }
       }, CAPTION_FADE);
     };
 
@@ -248,13 +259,22 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
       l.h = l.el.offsetHeight;
     };
 
-    /** Points the label at a pin, gliding from its old spot when it was already showing. */
-    const retarget = (l: Label, pin: number, lines: () => string[]) => {
-      if (pin === l.pin || pin < 0) return;
-      l.from = l.shown > 0.05 && !reduce ? [l.x, l.y] : null;
-      l.movedAt = performance.now();
-      l.pin = pin;
-      fill(l, lines());
+    /**
+     * Points a label at a pin and returns whether it should show this frame.
+     * With `glide` (mouse hover) a visible label slides over to the new pin. Otherwise the old
+     * label fades out where it is first, and the new text only appears once it is gone,
+     * so a label never shows one city's name next to another city's pin.
+     */
+    const sync = (l: Label, pin: number, want: boolean, glide: boolean, lines: () => string[]) => {
+      if (pin < 0) return false;
+      if (pin !== l.pin) {
+        if (l.pin >= 0 && l.shown > 0.02 && !glide && !reduce) return false;
+        l.from = glide && l.shown > 0.05 && !reduce ? [l.x, l.y] : null;
+        l.movedAt = performance.now();
+        l.pin = pin;
+        fill(l, lines());
+      }
+      return want;
     };
 
     /**
@@ -451,7 +471,6 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
       }
 
       // Ring on the current stop: pulses while touring, slows to a gentle breath at the end.
-      const curPin = pinOf[idx];
       const cur = proj(C[idx].v);
       const arrived = p >= 1;
       if (arrived && cur[2] > 0) {
@@ -463,15 +482,22 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
         ctx.stroke();
       }
 
-      // Labels: the current city's name, and the full card for the hovered or focused pin.
-      retarget(tag, curPin, () => [P[curPin].name]);
-      const tipOn = hover >= 0;
-      if (tipOn) retarget(tip, hover, () => [P[hover].name, ...P[hover].lines]);
-      const tagReady = arrived && (reduce || done || t - landed[idx] >= LABEL_DELAY);
-      place(tag, cur, tagReady && !tipOn && tip.shown < 0.5, dt);
-      place(tip, tip.pin >= 0 ? proj(P[tip.pin].v) : null, tipOn, dt);
+      // What the text says comes from one place: the last stop the arc head has reached.
+      // While a leg flies, the previous stop's label fades out and its caption stays.
+      // A short beat after the head lands, label, caption and count switch together.
+      const landedHere = arrived && (reduce || done || t - landed[idx] >= LABEL_DELAY);
+      const textIdx = landedHere ? idx : Math.max(0, idx - 1);
+      const textPin = pinOf[textIdx];
 
-      setCaption(arrived ? idx : Math.max(0, idx - 1));
+      // Keyboard picks wait until the camera has turned to the pin; mouse hover shows at once.
+      const tipPin = hover;
+      const settled = tipPin >= 0 && (aim !== tipPin || proj(P[tipPin].v)[2] > 0.95);
+      const tipWant = sync(tip, tipPin, settled, aim < 0, () => [P[tipPin].name, ...P[tipPin].lines]);
+      const tagWant = sync(tag, textPin, landedHere && hover < 0 && tip.shown < 0.5, false, () => [P[textPin].name]);
+      place(tag, tag.pin >= 0 ? proj(P[tag.pin].v) : null, tagWant, dt);
+      place(tip, tip.pin >= 0 ? proj(P[tip.pin].v) : null, tipWant, dt);
+
+      setCaption(textIdx);
     };
 
     /** Critically damped spring toward a point on the globe, independent of frame rate. */
@@ -738,7 +764,14 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
           {stops[0] ? stopLabel(stops[0]) : ""}
         </b>
         <br />
-        {placesSummary(stops)}
+        {/* Server render shows the full count; the tour starts it at the first place. */}
+        <span
+          ref={countRef}
+          className="transition-opacity motion-reduce:transition-none"
+          style={{ transitionDuration: `${CAPTION_FADE}ms`, transitionTimingFunction: CAPTION_EASE }}
+        >
+          {placesSummary(stops)}
+        </span>
         {note ? ` ${note}` : ""}
       </figcaption>
     </figure>
