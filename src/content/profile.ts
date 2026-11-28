@@ -45,6 +45,8 @@ export type RouteStop = {
 export type Link = {
   label: string;
   href: string;
+  /** Kept for the record but not rendered, e.g. a repo that is private now. */
+  private?: boolean;
 };
 
 export type YearMonth = {
@@ -344,7 +346,7 @@ export const profile = {
       links: [
         { label: "Google Play", href: "https://play.google.com/store/apps/details?id=com.mjorge.MovieMatter" },
         { label: "App Store", href: "https://apps.apple.com/br/app/moviematter/id1631748579" },
-        { label: "GitHub", href: "https://github.com/teujorge/MovieMatter" },
+        { label: "GitHub", href: "https://github.com/teujorge/MovieMatter", private: true },
       ],
     },
     {
@@ -622,6 +624,11 @@ export function yearRange(start: YearMonth, end: YearMonth | null): string {
   if (!end) return `${start.year} – now`;
   if (end.year === start.year) return `${start.year}`;
   return `${start.year} – ${end.year}`;
+}
+
+/** Links a visitor can open (drops private ones). */
+export function publicLinks(links: Link[]): Link[] {
+  return links.filter((l) => !l.private);
 }
 
 /** Strips the protocol for display, e.g. "github.com/teujorge". */

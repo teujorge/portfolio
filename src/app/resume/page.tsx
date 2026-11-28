@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { displayUrl, monthRange, onResume, profile } from "@/content/profile";
+import { displayUrl, monthRange, onResume, profile, publicLinks } from "@/content/profile";
 import { pageMetadata } from "../_meta/seo";
 import "./resume.css";
 
@@ -73,9 +73,9 @@ export default function ResumePage() {
                   {project.name}
                   <span className="rs-loc"> · {project.stack.join(", ")}</span>
                 </h3>
-                {project.links.length > 0 && (
+                {publicLinks(project.links).length > 0 && (
                   <p className="rs-links">
-                    {project.links.map((l) => (
+                    {publicLinks(project.links).map((l) => (
                       <a key={l.href} href={l.href}>
                         {l.label}
                       </a>
