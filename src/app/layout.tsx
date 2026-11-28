@@ -1,39 +1,58 @@
-import BubblesBg from "@/components/BubblesBg";
-import { Analytics } from "@vercel/analytics/react";
-import { Nunito_Sans } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import "~/styles/globals.css";
+import { ThemeProvider } from "@/components/theme-provider";
+import { profile } from "@/content/profile";
+import "./globals.css";
 
-const nunito = Nunito_Sans({
+const bricolage = Bricolage_Grotesque({
+  variable: "--font-bricolage",
   subsets: ["latin"],
-  display: "swap",
+  weight: ["500", "700"],
 });
 
-export const metadata = {
-  title: "Matheus Jorge",
-  description: "Matheus Jorge's portfolio website",
-  icons: { icon: "/images/hero.webp" },
+const geist = Geist({
+  variable: "--font-geist",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+/** The analytics scripts are served by Vercel only, so skip them in local builds. */
+const onVercel = process.env.VERCEL === "1";
+
+export const metadata: Metadata = {
+  metadataBase: new URL(profile.links.site),
+  title: `${profile.name}, full-stack engineer`,
+  description: `${profile.name} builds web and mobile products end to end: React, Next.js, React Native, APIs and databases.`,
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#090a0f" },
+    { media: "(prefers-color-scheme: light)", color: "#f5f5f8" },
+  ],
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={nunito.className}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${bricolage.variable} ${geist.variable} ${geistMono.variable}`}
+    >
       <body>
-        {children}
-        <Analytics />
-        <SpeedInsights />
-        <BubblesBg
-          className="-z-10 !opacity-40 !dark:opacity-100"
-          quantity={10}
-          minSize={40}
-          maxSize={80}
-          minSpeed={10}
-          maxSpeed={100}
-        />
+        <ThemeProvider>{children}</ThemeProvider>
+        {onVercel && (
+          <>
+            <Analytics />
+            <SpeedInsights />
+          </>
+        )}
       </body>
     </html>
   );
