@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
+import { MotionProvider } from "@/components/motion-provider";
+import { SiteAnalytics } from "@/components/site-analytics";
 import { ThemeProvider } from "@/components/theme-provider";
 import { profile } from "@/content/profile";
 import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, OG_BASE, SITE_URL } from "./_meta/seo";
@@ -56,13 +56,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${bricolage.variable} ${geist.variable} ${geistMono.variable}`}
     >
       <body>
-        <ThemeProvider>{children}</ThemeProvider>
-        {onVercel && (
-          <>
-            <Analytics />
-            <SpeedInsights />
-          </>
-        )}
+        <ThemeProvider>
+          <MotionProvider>{children}</MotionProvider>
+        </ThemeProvider>
+        {onVercel && <SiteAnalytics />}
       </body>
     </html>
   );

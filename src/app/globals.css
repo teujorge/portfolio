@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* data-open, data-checked and friends, used by the components in components/ui. */
+@import "shadcn/tailwind.css";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
@@ -50,6 +52,25 @@
   /* Layout breaks from the mockup: 480px and 800px. */
   --breakpoint-sm: 30.0625rem;
   --breakpoint-md: 50.0625rem;
+
+  /* shadcn/ui names, pointed at the tokens above so both themes stay in sync. */
+  --color-background: var(--bg);
+  --color-foreground: var(--fg);
+  --color-card-foreground: var(--fg);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--fg);
+  --color-primary: var(--fg);
+  --color-primary-foreground: var(--bg);
+  --color-secondary: color-mix(in srgb, var(--fg) 6%, var(--card));
+  --color-secondary-foreground: var(--fg);
+  --color-muted: color-mix(in srgb, var(--line) 70%, transparent);
+  --color-muted-foreground: var(--mut);
+  --color-accent: color-mix(in srgb, var(--fg) 6%, var(--card));
+  --color-accent-foreground: var(--fg);
+  --color-destructive: var(--c);
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: var(--v);
 }
 
 @layer base {
@@ -188,10 +209,20 @@
     }
   }
 
+  /* Only cards that are links lift and nudge their arrow; the rest just glow. */
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .case:hover {
+    .case-link:hover {
       transform: translateY(-4px);
     }
+
+    .case-link:hover .case-arrow {
+      transform: translate(2px, -2px);
+    }
+  }
+
+  .case-link:has(a:focus-visible) {
+    outline: 2px solid var(--v);
+    outline-offset: 3px;
   }
 
   @media (prefers-reduced-motion: reduce) {
