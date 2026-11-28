@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { AnimateIcon } from "@animate-ui/react/icons";
+import { ArrowRight } from "@/components/animate-ui/icons/arrow-right";
 import { Boids } from "@/components/boids";
 import type { Profile } from "@/content/profile";
 
@@ -13,9 +15,12 @@ export function LabTeaser({ lab }: Pick<Profile, "lab">) {
           {lab.headline}
         </h2>
         <p className="max-w-[46ch] text-mut">{lab.lede}</p>
-        <Link href="/lab" className="btn btn-ghost mt-4">
-          Open the lab <span aria-hidden="true">→</span>
-        </Link>
+        {/* The arrow nudges right on hover (fine pointers only, off with reduced motion). */}
+        <AnimateIcon animateOnHover asChild>
+          <Link href="/lab" className="btn btn-ghost mt-4">
+            Open the lab <ArrowRight aria-hidden="true" className="size-4" />
+          </Link>
+        </AnimateIcon>
       </div>
     </section>
   );
