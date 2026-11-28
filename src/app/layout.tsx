@@ -9,7 +9,8 @@ import "./globals.css";
 const bricolage = Bricolage_Grotesque({
   variable: "--font-bricolage",
   subsets: ["latin"],
-  weight: ["500", "700"],
+  // Variable weight plus the optical size axis, so big headings get the tighter display cut.
+  axes: ["opsz"],
 });
 
 const geist = Geist({
