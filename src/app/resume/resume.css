@@ -21,8 +21,8 @@ body:has(.rs-page) {
 }
 
 .rs-screen {
-  /* Geist is bundled with the site (next/font), so the PDF looks the same on every machine and in CI. */
-  --rs-font: var(--font-geist), Helvetica, Arial, sans-serif;
+  /* Static Geist bundled with the app (next/font/local), so the PDF looks the same on every machine and in CI. */
+  --rs-font: var(--font-resume), Helvetica, Arial, sans-serif;
   min-height: 100vh;
   background: #ffffff;
   color: #000000;

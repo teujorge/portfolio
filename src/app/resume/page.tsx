@@ -1,8 +1,22 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import Link from "next/link";
 import { displayUrl, monthRange, onResume, profile, publicLinks } from "@/content/profile";
 import { pageMetadata } from "../_meta/seo";
 import "./resume.css";
+
+/**
+ * Static Geist files (one per weight) rather than the site's variable font: Chromium on Linux
+ * spaces some letters oddly when it prints the variable font, and CI prints the committed PDF.
+ */
+const resumeFont = localFont({
+  src: [
+    { path: "../../../node_modules/geist/dist/fonts/geist-sans/Geist-Regular.woff2", weight: "400", style: "normal" },
+    { path: "../../../node_modules/geist/dist/fonts/geist-sans/Geist-Bold.woff2", weight: "700", style: "normal" },
+  ],
+  variable: "--font-resume",
+  display: "block",
+});
 
 export const metadata: Metadata = pageMetadata({
   title: "Resume",
@@ -18,7 +32,7 @@ export default function ResumePage() {
   const skills = onResume(profile.skills);
 
   return (
-    <div className="rs-screen">
+    <div className={`rs-screen ${resumeFont.variable}`}>
       <nav className="rs-bar" aria-label="Resume actions">
         <Link href="/">← Back to site</Link>
         <a href={links.resume} download>
