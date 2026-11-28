@@ -156,8 +156,12 @@ export type Profile = {
   summary: string;
   /** One or two lines, for places with little room. */
   summaryShort: string;
-  /** Longer personal note from the previous site. Not shown. */
+  /** Longer personal note in his own words (his LinkedIn About, Nov 2026). Not shown. */
   about: string;
+  /** The personal note from the previous site. Not shown. */
+  aboutOld: string;
+  /** Industries he has shipped in. Not shown yet. */
+  industries: string[];
   hero: {
     eyebrow: string[];
     headline: string;
@@ -199,17 +203,20 @@ export const profile = {
     resume: "/Matheus_Jorge_Resume.pdf",
   },
   summary:
-    "Full-stack software engineer with 4+ years of software development experience, including end-to-end ownership of web and mobile applications. Hands-on across TypeScript, React / Next.js, backend services, and databases, with ownership spanning UI/UX, APIs, database migrations, and production delivery. Experienced in payment-disputes software and lean teams, translating business needs into working products while collaborating closely on architecture, scope, and implementation trade-offs.",
+    "Full-stack software engineer with 5+ years of software development experience, including end-to-end ownership of web and mobile applications. Hands-on across TypeScript, React / Next.js, backend services, and databases, with ownership spanning UI/UX, APIs, database migrations, and production delivery. Experienced in payment-disputes software and lean teams, translating business needs into working products while collaborating closely on architecture, scope, and implementation trade-offs.",
   summaryShort:
-    "Full-stack engineer with 4+ years building web and mobile apps end to end, from the UI to the APIs, database and release.",
+    "Full-stack engineer with 5+ years building web and mobile apps end to end, from the UI to the APIs, database and release.",
   about:
+    "I'm a software engineer who builds mobile and web apps. At Chargebacks911 I work mostly in React and React Native. Right now I'm helping modernize a large legacy PHP/Twig app using React islands, while also building out a shared design system. Before that I owned the React Native app and contributed heavily to the Next.js app for Intelihub, a medical documentation platform used by clinicians, and worked on the merchant portal for managing chargebacks and disputes. Before Chargebacks911 I was at Sharpify, working across the front end and back end of a prediction platform in React, TypeScript, Python and FastAPI. Small team, so I worked pretty closely with the CEO to take it from MVP forward. I worked on FastAPI authentication and implemented client-side encryption so predictions could be verified later without being read or altered before maturity. At DTEK.ai I worked on retail applications and prototypes, including AI product recognition and the web tools behind them. My background is in Mechanical Engineering with a CS minor from UVM, plus about a year and a half at Honeywell as a Test Software Engineer on inertial navigation systems before I moved into product work.",
+  aboutOld:
     "Whether I'm designing and building fun games or working on complex web apps, I'm constantly pushing myself to develop my software skills and take on new challenges. I believe that software engineering is more than just a job, it's a passion.",
+  industries: ["Healthcare", "Fintech", "Retail"],
   hero: {
     eyebrow: ["Full-stack engineer", "Web, mobile, backend"],
     headline: "I build web and mobile products",
     headlineAccent: "end to end.",
     ledeLead: "Matheus Jorge.",
-    lede: "4+ years shipping with TypeScript, React, Next.js and React Native, from the UI down to the APIs, database and deploy. Now at Chargebacks911.",
+    lede: "5+ years shipping with TypeScript, React, Next.js and React Native, from the UI down to the APIs, database and deploy. Now at Chargebacks911.",
   },
   contact: {
     headline: "Let's build",
@@ -237,9 +244,13 @@ export const profile = {
         "Use AI daily to accelerate debugging, refactoring, and delivery across unfamiliar languages and frameworks, including custom Swift/Kotlin modules for background execution and audio streaming.",
       ],
       notes: [
-        "CPO is the Chargebacks911 client portal.",
+        "CPO is the Chargebacks911 client portal, a large legacy PHP/Twig app.",
         "Started on the merchant portal, building React workflows for merchants to manage chargebacks and dispute operations.",
-        "Then moved to the Intelihub team. Its Next.js web app is used by clinicians in a medical documentation workflow.",
+        "Then moved to the Intelihub team and took ownership of the Expo mobile app. Its Next.js web app is used by clinicians in a medical documentation workflow.",
+        "Now (late 2026): modernizing the legacy PHP/Twig app with React islands, while building out a shared design system.",
+        "Works mostly in React and React Native.",
+        "Drives frontend architecture, UX decisions, API integrations and release readiness across mobile and web, partnering closely with the tech lead.",
+        "Adds native Swift and Kotlin code only when platform edge cases need it.",
       ],
     },
     {
@@ -257,6 +268,11 @@ export const profile = {
         "Led full-stack development for a secure prediction platform, building the React/TypeScript frontend and contributing Python/FastAPI backend services.",
         "Implemented authentication, encryption, and hashing to protect user data and predictions, collaborating directly with the CEO on MVP scope and delivery.",
         "Reduced frontend load times by roughly 70% through architecture and performance optimization, improving responsiveness for end users.",
+      ],
+      notes: [
+        "Small Agile team. Worked closely with the CEO to define the MVP roadmap and take it from MVP forward.",
+        "Worked on FastAPI authentication.",
+        "Implemented client-side encryption so predictions could be verified later without being read or altered before maturity.",
       ],
     },
     {
@@ -283,6 +299,10 @@ export const profile = {
         "Built web tools for products, tenants, sales and AI-training workflows.",
         "Built an AI shopping assistant for product discovery, recipes and shopping lists.",
         "Built dashboards for inventory and product management.",
+        "The SWIFT kiosk app is an AI-driven product recognition system that speeds up shopping.",
+        "Designed and deployed BackPortal, the web app for managing retail operations, products and payments.",
+        "Led rapid prototyping of R&D projects in React and Next.js, refining them with user feedback.",
+        "Standardized IDE extensions and added spell checkers and formatters to the codebase for a better developer experience.",
       ],
     },
     {
@@ -301,6 +321,9 @@ export const profile = {
       notes: [
         "Coded and tested software changes from design specs, cutting testing time per unit by 5%.",
         "Maintained and updated factory equipment, cutting equipment downtime by about 10%.",
+        "The products under test were inertial navigation systems, tested to aerospace safety standards.",
+        "Modernized the test platform software, making test workflows about 15% more efficient.",
+        "Worked with cross-functional teams to find and fix critical bugs.",
       ],
     },
     {
@@ -317,6 +340,23 @@ export const profile = {
         "Developed and executed integration test plans for iterative software builds, reducing software defects by about 15%.",
         "Programmed automated test processes, improving testing rigor and efficiency by about 20%.",
       ],
+      show: { site: false, resume: false },
+    },
+    {
+      id: "uvm-fablab",
+      role: "Fabrication Laboratory Tech",
+      company: "University of Vermont",
+      companyUrl: "https://www.uvm.edu",
+      location: "Burlington, VT",
+      workMode: "onsite",
+      start: { year: 2018 },
+      end: { year: 2020 },
+      summary: "Part-time lab tech helping students build their projects.",
+      highlights: [
+        "Assisted student projects with 3D printers, 3D scanners, the laser cutter and soldering tools.",
+        "Maintained the equipment used in the lab.",
+      ],
+      notes: ["Part-time, while studying."],
       show: { site: false, resume: false },
     },
   ],
@@ -488,9 +528,8 @@ export const profile = {
       title: "Client portal (CPO)",
       kind: "Chargebacks911 · Legacy modernization",
       summary:
-        "Modernizing the portal merchants use to manage chargebacks and disputes. I own features from the UI through the APIs and database to release.",
-      // TODO: exact CPO stack is waiting on Matheus. Only list what is known.
-      tags: ["React", "TypeScript", "REST APIs", "Database migrations"],
+        "Modernizing the legacy portal merchants use to manage chargebacks and disputes, with React islands and a shared design system. I own features from the UI through the APIs and database to release.",
+      tags: ["React", "PHP / Twig", "Design system", "APIs"],
       accent: "#ff7a4d",
       featured: true,
       source: { type: "experience", id: "chargebacks911" },
@@ -612,7 +651,7 @@ export function stopLabel(stop: RouteStop): string {
   return `${stop.current ? "Now" : stop.year} · ${stop.name}, ${stop.country}`;
 }
 
-/** "9 cities, 6 countries." counted from unique places. */
+/** "10 cities, 6 countries." counted from unique places. */
 export function placesSummary(stops: RouteStop[]): string {
   const places = new Set(stops.map((s) => s.place)).size;
   const countries = new Set(stops.map((s) => s.country)).size;
