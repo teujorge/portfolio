@@ -1,6 +1,10 @@
 /**
- * Everything the site says about Matheus lives here.
- * Sections and the resume page render from this object, so edit copy here, not in components.
+ * Everything about Matheus lives here: the site, the /resume page and the PDF all render from this file.
+ * Edit copy here, not in components.
+ *
+ * It deliberately holds more than any one page shows (exact dates, long and short versions,
+ * older roles, schools and projects) so the whole history stays in one place.
+ * Use `show` to pick where an entry appears; it defaults to everywhere.
  */
 
 export type City = {
@@ -19,15 +23,25 @@ export type Link = {
 
 export type YearMonth = {
   year: number;
-  /** 1 to 12 */
-  month: number;
+  /** 1 to 12. Leave out when only the year is known. */
+  month?: number;
+};
+
+/** Where an entry appears. Anything left out counts as true. */
+export type Visibility = {
+  site?: boolean;
+  resume?: boolean;
 };
 
 export type Experience = {
   id: string;
   role: string;
   company: string;
+  companyUrl?: string;
+  /** Where he worked from, as the resume shows it. */
   location: string;
+  /** Where the company is based, when different from location. */
+  companyLocation?: string;
   start: YearMonth;
   /** null means current role. */
   end: YearMonth | null;
@@ -35,23 +49,41 @@ export type Experience = {
   summary: string;
   /** Full bullets for the resume. */
   highlights: string[];
+  /** Older wording and extra detail, e.g. from the previous site. Not shown anywhere. */
+  notes?: string[];
+  show?: Visibility;
 };
 
 export type Project = {
   id: string;
   name: string;
+  /** "Own product", or the company it was built at. */
+  context: string;
   stack: string[];
+  /** One or two lines. */
+  summary: string;
+  /** Full description, used on the resume. */
   description: string;
   /** Store pages, repo, site. Empty when not public yet. */
   links: Link[];
+  /** When known. */
+  start?: YearMonth;
+  end?: YearMonth | null;
+  show?: Visibility;
 };
 
 export type Education = {
+  id: string;
   school: string;
+  url?: string;
   location: string;
-  degree: string;
+  /** Leave out for schools before university. */
+  degree?: string;
   minor?: string;
-  year: number;
+  start: number;
+  end: number;
+  description?: string;
+  show?: Visibility;
 };
 
 export type SkillGroup = {
@@ -61,6 +93,7 @@ export type SkillGroup = {
   items: string[];
   /** Short list for the site's stack section. */
   summary: string;
+  show?: Visibility;
 };
 
 /** Short case-study cards for "Selected work". Each one points at the experience or project it comes from. */
@@ -72,6 +105,8 @@ export type CaseStudy = {
   tags: string[];
   /** Glow color for the card. */
   accent: string;
+  /** Shown in Selected work. Keep it to four. */
+  featured: boolean;
   source: { type: "experience"; id: string } | { type: "project"; id: string };
 };
 
@@ -86,7 +121,12 @@ export type Profile = {
     linkedin: string;
     resume: string;
   };
+  /** Long summary, for the resume. */
   summary: string;
+  /** One or two lines, for places with little room. */
+  summaryShort: string;
+  /** Longer personal note from the previous site. Not shown. */
+  about: string;
   hero: {
     eyebrow: string[];
     headline: string;
@@ -94,7 +134,8 @@ export type Profile = {
     /** Rendered bold in front of the lede. */
     ledeLead: string;
     lede: string;
-    earthNote: string;
+    /** Optional line under the globe. */
+    earthNote?: string;
   };
   contact: {
     headline: string;
@@ -133,13 +174,16 @@ export const profile = {
   },
   summary:
     "Full-stack software engineer with 4+ years of software development experience, including end-to-end ownership of web and mobile applications. Hands-on across TypeScript, React / Next.js, backend services, and databases, with ownership spanning UI/UX, APIs, database migrations, and production delivery. Experienced in payment-disputes software and lean teams, translating business needs into working products while collaborating closely on architecture, scope, and implementation trade-offs.",
+  summaryShort:
+    "Full-stack engineer with 4+ years building web and mobile apps end to end, from the UI to the APIs, database and release.",
+  about:
+    "Whether I'm designing and building fun games or working on complex web apps, I'm constantly pushing myself to develop my software skills and take on new challenges. I believe that software engineering is more than just a job, it's a passion.",
   hero: {
     eyebrow: ["Full-stack engineer", "Web, mobile, backend"],
     headline: "I build web and mobile products",
     headlineAccent: "end to end.",
     ledeLead: "Matheus Jorge.",
     lede: "4+ years shipping with TypeScript, React, Next.js and React Native, from the UI down to the APIs, database and deploy. Now at Chargebacks911.",
-    earthNote: "Works across any US time zone.",
   },
   contact: {
     headline: "Let's build",
@@ -159,6 +203,7 @@ export const profile = {
       id: "chargebacks911",
       role: "Software Engineer",
       company: "Chargebacks911",
+      companyUrl: "https://chargebacks911.com",
       location: "Clearwater, FL",
       start: { year: 2025, month: 6 },
       end: null,
@@ -169,12 +214,19 @@ export const profile = {
         "Built PDSC Academy end to end with Next.js/TypeScript, Prisma/MySQL on AWS RDS, Cognito authentication, and ECS deployment.",
         "Use AI daily to accelerate debugging, refactoring, and delivery across unfamiliar languages and frameworks, including custom Swift/Kotlin modules for background execution and audio streaming.",
       ],
+      notes: [
+        "CPO is the Chargebacks911 client portal.",
+        "Started on the merchant portal, building React workflows for merchants to manage chargebacks and dispute operations.",
+        "Then moved to the Intelihub team. Its Next.js web app is used by clinicians in a medical documentation workflow.",
+      ],
     },
     {
       id: "sharpify",
       role: "Software Developer",
       company: "Sharpify",
+      companyUrl: "https://sharpify.ai",
       location: "Remote",
+      companyLocation: "Potomac, MD",
       start: { year: 2024, month: 7 },
       end: { year: 2025, month: 6 },
       summary: "Led full-stack development of a secure prediction platform with the CEO.",
@@ -188,7 +240,9 @@ export const profile = {
       id: "dtek",
       role: "Frontend Developer",
       company: "DTEK.ai",
+      companyUrl: "https://dtek.ai",
       location: "Remote",
+      companyLocation: "Dubai, UAE",
       start: { year: 2023, month: 4 },
       end: { year: 2024, month: 7 },
       summary: "Admin tools, kiosk and AI shopping-assistant experiences for retail.",
@@ -197,11 +251,21 @@ export const profile = {
         "Developed customer-facing kiosk and AI shopping-assistant experiences for product recognition and retail discovery.",
         "Led rapid R&D prototyping, turning stakeholder feedback into polished, iterative product improvements.",
       ],
+      notes: [
+        "Built a web dashboard that made inventory management much faster for Zid store owners.",
+        "Led development and deployment of Co Pilot, a web platform that connects people with freelance professionals.",
+        "Worked on Dtek Swift, the AI and computer-vision checkout product.",
+        "Built Flutter kiosk experiences and admin workflows for grocery retail.",
+        "Built web tools for products, tenants, sales and AI-training workflows.",
+        "Built an AI shopping assistant for product discovery, recipes and shopping lists.",
+        "Built dashboards for inventory and product management.",
+      ],
     },
     {
       id: "honeywell",
       role: "Test Software Engineer",
       company: "Honeywell Aerospace",
+      companyUrl: "https://aerospace.honeywell.com",
       location: "Clearwater, FL",
       start: { year: 2020, month: 10 },
       end: { year: 2022, month: 3 },
@@ -209,13 +273,34 @@ export const profile = {
       highlights: [
         "Modernized aerospace test software with clearer operator interfaces, automated alerts, digital logging, and production bug fixes in collaboration with technicians and engineers.",
       ],
+      notes: [
+        "Coded and tested software changes from design specs, cutting testing time per unit by 5%.",
+        "Maintained and updated factory equipment, cutting equipment downtime by about 10%.",
+      ],
+    },
+    {
+      id: "bendixking",
+      role: "Systems Engineer Intern",
+      company: "BendixKing",
+      companyUrl: "https://www.bendixking.com",
+      location: "Albuquerque, NM",
+      start: { year: 2019 },
+      end: { year: 2019 },
+      summary: "Integration testing for avionics software builds.",
+      highlights: [
+        "Developed and executed integration test plans for iterative software builds, reducing software defects by about 15%.",
+        "Programmed automated test processes, improving testing rigor and efficiency by about 20%.",
+      ],
+      show: { site: false, resume: false },
     },
   ],
   projects: [
     {
       id: "nofii",
       name: "Nofii",
+      context: "Own product",
       stack: ["Expo", "React Native", "Next.js", "Prisma", "PostgreSQL"],
+      summary: "Inventory operations app on the App Store and Google Play, built and published alone.",
       description:
         "Built and published a cross-platform inventory-operations product end to end: Expo/React Native app, Next.js admin tooling, backend, PostgreSQL database, and marketing site. Live on the App Store and Google Play, covering stock verification, XML receipt workflows, discrepancy tracking, and PostHog product analytics.",
       links: [],
@@ -223,7 +308,9 @@ export const profile = {
     {
       id: "moviematter",
       name: "MovieMatter",
+      context: "Own product",
       stack: ["Flutter", "Dart", "TMDb API"],
+      summary: "Movie and TV discovery app on iOS and Android.",
       description:
         "Cross-platform mobile app published on iOS and Android with media recommendations, filtering, watchlists, and personalized discovery.",
       links: [
@@ -232,14 +319,91 @@ export const profile = {
         { label: "GitHub", href: "https://github.com/teujorge/MovieMatter" },
       ],
     },
+    {
+      id: "pollist",
+      name: "Pollist",
+      context: "Own product",
+      stack: ["Next.js", "React", "Supabase", "Clerk"],
+      summary: "Social app for creating, sharing and voting on polls.",
+      description:
+        "Social app built around polls: create, share and vote on any topic, with an endless feed, live results, comments, likes, follows and notifications. Profiles show created polls and voting history, with private votes for sensitive topics.",
+      links: [
+        { label: "Website", href: "https://pollist.org" },
+        { label: "GitHub", href: "https://github.com/teujorge/pollist" },
+      ],
+      show: { site: false, resume: false },
+    },
+    {
+      id: "dtek-swift",
+      name: "Dtek Swift",
+      context: "DTEK.ai",
+      stack: ["Flutter", "Firebase"],
+      summary: "AI and computer-vision checkout for retail stores.",
+      description:
+        "Retail checkout product that uses AI, computer vision and analytics to cut waiting times, catch stock problems and give store owners insight into their operations. Plug-and-play setup so stores keep running while it goes in.",
+      links: [{ label: "Website", href: "https://dtek.ai" }],
+      start: { year: 2023 },
+      end: { year: 2024 },
+      show: { site: false, resume: false },
+    },
+    {
+      id: "co-pilot",
+      name: "Co Pilot",
+      context: "DTEK.ai",
+      stack: [],
+      summary: "Web platform that connects people with freelance professionals.",
+      description: "Led the development and deployment of Co Pilot, a web platform that connects people with freelance professionals.",
+      links: [],
+      start: { year: 2023 },
+      end: { year: 2024 },
+      show: { site: false, resume: false },
+    },
+    {
+      id: "zid-dashboard",
+      name: "Zid inventory dashboard",
+      context: "DTEK.ai",
+      stack: [],
+      summary: "Web dashboard that made editing products much faster for Zid store owners.",
+      description:
+        "Built a web dashboard for Zid store owners that streamlined inventory management and made editing products much faster.",
+      links: [],
+      start: { year: 2023 },
+      end: { year: 2024 },
+      show: { site: false, resume: false },
+    },
   ],
   education: [
     {
+      id: "uvm",
       school: "University of Vermont",
+      url: "https://www.uvm.edu",
       location: "Burlington, VT",
       degree: "BS Mechanical Engineering",
       minor: "Computer Science",
-      year: 2020,
+      start: 2016,
+      end: 2020,
+      description:
+        "Hands-on engineering program. Worked in the university's fabrication lab, and spent the rest of the time skiing and hiking.",
+    },
+    {
+      id: "asf",
+      school: "American School Foundation",
+      url: "https://www.asf.edu.mx",
+      location: "Mexico City, Mexico",
+      start: 2015,
+      end: 2016,
+      description: "Last year of high school.",
+      show: { site: false, resume: false },
+    },
+    {
+      id: "acs",
+      school: "American Community School",
+      url: "https://www.acs.sch.ae",
+      location: "Abu Dhabi, UAE",
+      start: 2008,
+      end: 2015,
+      description: "Middle and high school.",
+      show: { site: false, resume: false },
     },
   ],
   skills: [
@@ -267,6 +431,13 @@ export const profile = {
       items: ["React Native", "Expo", "EAS Build", "iOS and Android", "Native Modules (Swift/Kotlin)"],
       summary: "React Native, Expo, EAS Build, Swift and Kotlin modules",
     },
+    {
+      id: "older",
+      label: "Earlier work",
+      items: ["Flutter", "Dart", "Firebase"],
+      summary: "Flutter, Dart, Firebase",
+      show: { site: false, resume: false },
+    },
   ],
   stackOrder: ["frontend", "backend", "mobile", "cloud"],
   caseStudies: [
@@ -278,15 +449,19 @@ export const profile = {
         "Inventory operations app I built and published alone: mobile app, admin tooling, backend, database and marketing site.",
       tags: ["Expo", "React Native", "Next.js", "Prisma", "PostgreSQL"],
       accent: "#8b6cff",
+      featured: true,
       source: { type: "project", id: "nofii" },
     },
     {
-      id: "pdsc-academy",
-      title: "PDSC Academy",
-      kind: "Chargebacks911 · Built end to end",
-      summary: "Took it from nothing to production: app, data model, auth and deployment on AWS.",
-      tags: ["Next.js", "TypeScript", "MySQL / RDS", "Cognito", "ECS"],
+      id: "cpo",
+      title: "Client portal (CPO)",
+      kind: "Chargebacks911 · Legacy modernization",
+      summary:
+        "Modernizing the portal merchants use to manage chargebacks and disputes. I own features from the UI through the APIs and database to release.",
+      // TODO: exact CPO stack is waiting on Matheus. Only list what is known.
+      tags: ["React", "TypeScript", "REST APIs", "Database migrations"],
       accent: "#ff7a4d",
+      featured: true,
       source: { type: "experience", id: "chargebacks911" },
     },
     {
@@ -297,6 +472,7 @@ export const profile = {
         "Owned the iOS and Android app, including custom Swift and Kotlin modules for background work and audio streaming.",
       tags: ["React Native", "Expo", "Swift", "Kotlin"],
       accent: "#21c6c0",
+      featured: true,
       source: { type: "experience", id: "chargebacks911" },
     },
     {
@@ -306,7 +482,18 @@ export const profile = {
       summary: "Built the frontend and backend services with encryption and hashing. Cut frontend load time by about 70%.",
       tags: ["React", "TypeScript", "Python", "FastAPI"],
       accent: "#e84b9c",
+      featured: true,
       source: { type: "experience", id: "sharpify" },
+    },
+    {
+      id: "pdsc-academy",
+      title: "PDSC Academy",
+      kind: "Chargebacks911 · Built end to end",
+      summary: "Took it from nothing to production: app, data model, auth and deployment on AWS.",
+      tags: ["Next.js", "TypeScript", "MySQL / RDS", "Cognito", "ECS"],
+      accent: "#ff7a4d",
+      featured: false,
+      source: { type: "experience", id: "chargebacks911" },
     },
   ],
   cities: [
@@ -322,6 +509,16 @@ export const profile = {
     { name: "Salvador", country: "Brazil", year: 2022, lat: -12.97, lon: -38.5 },
   ],
 } satisfies Profile;
+
+/** Entries meant for the site. */
+export function onSite<T extends { show?: Visibility }>(items: T[]): T[] {
+  return items.filter((i) => i.show?.site !== false);
+}
+
+/** Entries meant for the resume. */
+export function onResume<T extends { show?: Visibility }>(items: T[]): T[] {
+  return items.filter((i) => i.show?.resume !== false);
+}
 
 export function cityLabel(city: City): string {
   return `${city.year} · ${city.name}, ${city.country}`;
@@ -354,9 +551,9 @@ export function stackGroups(p: Pick<Profile, "skills" | "stackOrder">): SkillGro
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** "Jun 2025" */
+/** "Jun 2025", or "2019" when the month is unknown. */
 export function monthYear(date: YearMonth): string {
-  return `${MONTHS[date.month - 1]} ${date.year}`;
+  return date.month ? `${MONTHS[date.month - 1]} ${date.year}` : `${date.year}`;
 }
 
 /** "Jun 2025 – Present" or "Jul 2024 – Jun 2025", for the resume. */

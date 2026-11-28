@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { displayUrl, monthRange, profile } from "@/content/profile";
+import { displayUrl, monthRange, onResume, profile } from "@/content/profile";
 import "./resume.css";
 
 export const metadata: Metadata = {
@@ -10,7 +10,11 @@ export const metadata: Metadata = {
 };
 
 export default function ResumePage() {
-  const { name, title, location, email, links, summary, experience, projects, education, skills } = profile;
+  const { name, title, location, email, links, summary } = profile;
+  const experience = onResume(profile.experience);
+  const projects = onResume(profile.projects);
+  const education = onResume(profile.education);
+  const skills = onResume(profile.skills);
 
   return (
     <div className="rs-screen">
@@ -86,16 +90,16 @@ export default function ResumePage() {
         <section aria-labelledby="rs-education">
           <h2 id="rs-education">Education</h2>
           {education.map((e) => (
-            <div key={e.school} className="rs-row">
+            <div key={e.id} className="rs-row">
               <h3>
                 {e.school}
                 <span className="rs-loc">
                   {" "}
-                  · {e.degree}
+                  {e.degree ? ` · ${e.degree}` : ""}
                   {e.minor ? `, minor in ${e.minor}` : ""} · {e.location}
                 </span>
               </h3>
-              <p className="rs-date">{e.year}</p>
+              <p className="rs-date">{e.end}</p>
             </div>
           ))}
         </section>

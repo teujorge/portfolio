@@ -5,7 +5,7 @@ import { LabTeaser } from "@/components/lab-teaser";
 import { Places } from "@/components/places";
 import { SelectedWork } from "@/components/selected-work";
 import { Stack } from "@/components/stack";
-import { profile, stackGroups } from "@/content/profile";
+import { onSite, profile, stackGroups } from "@/content/profile";
 
 /**
  * What the hero shows. "earth" keeps the globe up top.
@@ -25,8 +25,8 @@ export default function Home() {
       <Hero visual={HERO_VISUAL} />
       <main id="main">
         <div className="wrap">
-          <SelectedWork items={profile.caseStudies} />
-          <Experience jobs={profile.experience} education={profile.education} />
+          <SelectedWork items={profile.caseStudies.filter((c) => c.featured)} />
+          <Experience jobs={onSite(profile.experience)} education={onSite(profile.education)} />
           <Stack groups={stackGroups(profile)} />
           {HERO_VISUAL === "boids" && <Places places={profile.places} cities={profile.cities} name={profile.name} />}
         </div>

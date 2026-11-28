@@ -13,9 +13,9 @@ export function Experience({ jobs, education }: { jobs: Job[]; education: Educat
       note: j.summary,
     })),
     ...education.map((e) => ({
-      key: e.school,
-      when: String(e.year),
-      title: e.degree,
+      key: e.id,
+      when: String(e.end),
+      title: e.degree ?? e.school,
       org: e.school,
       note: e.minor ? `Minor in ${e.minor}.` : "",
     })),
