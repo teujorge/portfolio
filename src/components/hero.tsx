@@ -71,7 +71,6 @@ export function Hero({ visual = "earth" }: { visual?: HeroVisual }) {
           {earth && (
             <Earth
               cities={cities}
-              note={hero.earthNote}
               label={`Globe tracing the cities ${name} has lived in`}
               className="max-w-[340px] justify-self-center md:max-w-[460px]"
             />

@@ -10,8 +10,6 @@ const D = Math.PI / 180;
 /** ms spent flying between two cities, and resting on each one. */
 const TRAVEL = 1500;
 const STAY = 1500;
-/** Extra rest on the last city before the tour starts over. */
-const END_PAUSE = 1800;
 const ARC_STEPS = 48;
 
 type Vec = [number, number, number];
@@ -42,8 +40,8 @@ type EarthProps = {
 };
 
 /**
- * A dotted globe that flies through the cities in order.
- * Drag to spin it. With reduced motion it shows one still frame with the whole route.
+ * A dotted globe that flies through the cities once, then keeps the whole route drawn.
+ * Drag to spin it, hover or tap a pin to see the city. With reduced motion it starts on the finished route.
  */
 export function Earth({ cities, note, label = "Globe showing a route between cities", className = "" }: EarthProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -71,6 +69,11 @@ export function Earth({ cities, note, label = "Globe showing a route between cit
     let cy = 0;
     let R = 1;
     let shown = -1;
+    /** The tour has reached the last city; the camera stops and the full route stays. */
+    let done = false;
+    /** Pin under the pointer, or -1. */
+    let hover = -1;
+    let downAt: { x: number; y: number } | null = null;
 
     const colors = { dot: "", fg: "", coral: "", font: "" };
     const readColors = () => {
@@ -108,7 +111,8 @@ export function Earth({ cities, note, label = "Globe showing a route between cit
         const m = slerp(a, b, k);
         const lift = 1 + (0.06 + (0.22 * m.w) / Math.PI) * Math.sin(Math.PI * k);
         const p = proj(m.v, lift);
-        if (p[2] < -0.12) {
+        // Lifted points stay visible past the limb; hide only what is behind the globe's disc.
+        if (p[2] < 0 && (p[0] - cx) ** 2 + (p[1] - cy) ** 2 < R * R) {
           pen = false;
           continue;
         }
@@ -174,10 +178,25 @@ export function Earth({ cities, note, label = "Globe showing a route between cit
         ctx.fillStyle = fg;
         ctx.fillText(C[curIdx].name, cur[0] + 16, cur[1] + 4);
       }
+
+      if (hover >= 0 && hover !== curIdx) {
+        const hp = proj(C[hover].v);
+        if (hp[2] >= 0) {
+          ctx.strokeStyle = `rgba(${coral},.55)`;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(hp[0], hp[1], 7, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.font = colors.font;
+          ctx.fillStyle = fg;
+          ctx.fillText(`${C[hover].name} ${C[hover].year}`, hp[0] + 12, hp[1] + 4);
+        }
+      }
     };
 
     const paintStill = (s: Surface) => {
-      if (!drag && hold === 0) {
+      if (!done) {
+        done = true;
         lon0 = -72 * D;
         lat0 = 12 * D;
       }
@@ -190,11 +209,22 @@ export function Earth({ cities, note, label = "Globe showing a route between cit
       const dt = prevNow ? now - prevNow : 16.7;
       if (t0 !== null && dt > 250) t0 += dt;
       prevNow = now;
+      if (done) {
+        draw(s, 1, true);
+        return;
+      }
       if (t0 === null) t0 = now;
 
       let el = now - t0;
       let p = idx === 0 ? 1 : Math.min(el / TRAVEL, 1);
-      if (el > (idx === 0 ? STAY : TRAVEL + STAY) + (idx === last ? END_PAUSE : 0)) {
+      if (idx === last && el > TRAVEL + STAY) {
+        // Tour finished: leave everything drawn and hand the globe to the visitor.
+        done = true;
+        setLabel(last);
+        draw(s, 1, true);
+        return;
+      }
+      if (el > (idx === 0 ? STAY : TRAVEL + STAY)) {
         idx = (idx + 1) % C.length;
         t0 = now;
         el = 0;
@@ -225,29 +255,69 @@ export function Earth({ cities, note, label = "Globe showing a route between cit
         cx = w / 2;
         cy = h / 2;
       },
-      paint: (s) => (reduce ? paintStill(s) : draw(s, idx === 0 ? 1 : 0, false)),
+      paint: (s) => (reduce ? paintStill(s) : draw(s, done || idx === 0 ? 1 : 0, done)),
       frame,
     });
 
+    /** Nearest visible pin within reach of the pointer, or -1. */
+    const pinAt = (e: PointerEvent) => {
+      const r = canvas.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      const reach = e.pointerType === "mouse" ? 10 : 18;
+      let best = -1;
+      let bestD = reach * reach;
+      for (let n = 0; n < C.length; n++) {
+        const pt = proj(C[n].v);
+        if (pt[2] < 0) continue;
+        const d = (pt[0] - x) ** 2 + (pt[1] - y) ** 2;
+        if (d < bestD) {
+          bestD = d;
+          best = n;
+        }
+      }
+      return best;
+    };
+    const setHover = (n: number) => {
+      if (n === hover) return;
+      hover = n;
+      loop.invalidate();
+    };
+
     const onDown = (e: PointerEvent) => {
       drag = { x: e.clientX, y: e.clientY };
+      downAt = { x: e.clientX, y: e.clientY };
       canvas.setPointerCapture(e.pointerId);
     };
     const onMove = (e: PointerEvent) => {
-      if (!drag) return;
+      if (!drag) {
+        if (e.pointerType === "mouse") setHover(pinAt(e));
+        return;
+      }
       lon0 -= (e.clientX - drag.x) / R;
       lat0 = Math.max(-1.2, Math.min(1.2, lat0 + (e.clientY - drag.y) / R));
       drag = { x: e.clientX, y: e.clientY };
       hold = performance.now() + 2500;
       if (reduce) loop.invalidate();
     };
-    const onUp = () => {
+    const onUp = (e: PointerEvent) => {
+      // A tap without a drag picks the pin under the finger.
+      if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6) setHover(pinAt(e));
       drag = null;
+      downAt = null;
+    };
+    const onCancel = () => {
+      drag = null;
+      downAt = null;
+    };
+    const onLeave = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") setHover(-1);
     };
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerup", onUp);
-    canvas.addEventListener("pointercancel", onUp);
+    canvas.addEventListener("pointercancel", onCancel);
+    canvas.addEventListener("pointerleave", onLeave);
 
     const stopTheme = onThemeChange(() => {
       readColors();
@@ -284,7 +354,8 @@ export function Earth({ cities, note, label = "Globe showing a route between cit
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
-      canvas.removeEventListener("pointercancel", onUp);
+      canvas.removeEventListener("pointercancel", onCancel);
+      canvas.removeEventListener("pointerleave", onLeave);
     };
   }, [cities, reduce]);
 
