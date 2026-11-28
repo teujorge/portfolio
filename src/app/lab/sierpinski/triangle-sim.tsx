@@ -106,6 +106,10 @@ export function TriangleSim() {
     const loop = createCanvasLoop(canvas, {
       animate: running,
       paint,
+      // A resize clears the canvas; mid-run the loop skips paint(), so redraw everything next frame.
+      resize: () => {
+        dirty = true;
+      },
       frame: (s) => {
         const run = runRef.current;
         grow(run, Math.max(1, Math.ceil(run.total / FRAMES)));
