@@ -36,11 +36,8 @@ export function Hero() {
         <div className="grid grid-cols-1 items-center gap-x-10 gap-y-6 pt-6 pb-12 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] md:pt-11 md:pb-[76px]">
           <div>
             <p className="flex flex-wrap items-center gap-x-[18px] gap-y-1.5 font-mono text-[13px] text-mut">
-              {hero.eyebrow.map((item, i) => (
-                <span key={item} className="inline-flex items-center gap-[18px]">
-                  {i > 0 && <span aria-hidden="true" className="size-1 rounded-full bg-[color-mix(in_srgb,var(--mut)_60%,transparent)]" />}
-                  {item}
-                </span>
+              {hero.eyebrow.map((item) => (
+                <span key={item}>{item}</span>
               ))}
             </p>
             <h1 className="mt-[22px] mb-5 font-display text-[clamp(40px,6.4vw,76px)] leading-none font-bold tracking-[-0.03em]">

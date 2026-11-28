@@ -1,4 +1,9 @@
+import { Contact } from "@/components/contact";
+import { Experience } from "@/components/experience";
 import { Hero } from "@/components/hero";
+import { SelectedWork } from "@/components/selected-work";
+import { Stack } from "@/components/stack";
+import { profile, stackGroups } from "@/content/profile";
 
 export default function Home() {
   return (
@@ -10,7 +15,14 @@ export default function Home() {
         Skip to content
       </a>
       <Hero />
-      <main id="main" className="wrap" />
+      <main id="main">
+        <div className="wrap">
+          <SelectedWork items={profile.caseStudies} />
+          <Experience jobs={profile.experience} education={profile.education} />
+          <Stack groups={stackGroups(profile)} />
+        </div>
+        <Contact name={profile.name} email={profile.email} links={profile.links} contact={profile.contact} />
+      </main>
     </>
   );
 }
