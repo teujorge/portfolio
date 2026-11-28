@@ -1,0 +1,300 @@
+@import "tailwindcss";
+/* data-open, data-checked and friends, used by the components in components/ui. */
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * next-themes puts a "dark" or "light" class on <html> before first paint.
+ * The theme toggle's view transition flips the "dark" class mid-transition, so
+ * everything keys off that one class: dark when present, light otherwise.
+ */
+:root {
+  --bg: #090a0f;
+  --card: #10121a;
+  --fg: #eef0f7;
+  --mut: #9ba1b6;
+  --line: #1f2230;
+  --v: #8b6cff;
+  --c: #ff7a4d;
+  /* rgb triplets for canvas drawing */
+  --dot: 205, 196, 255;
+  --c-rgb: 255, 122, 77;
+  /* glow strength, about 25% under the original mockup */
+  --glow: 0.38;
+  color-scheme: dark;
+}
+
+:root:not(.dark) {
+  --bg: #f5f5f8;
+  --card: #ffffff;
+  --fg: #10121a;
+  --mut: #50556a;
+  --line: #dfe1ea;
+  --v: #5b3df0;
+  --c: #e2501e;
+  --dot: 58, 46, 130;
+  --c-rgb: 226, 80, 30;
+  --glow: 0.2;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-fg: var(--fg);
+  --color-mut: var(--mut);
+  --color-line: var(--line);
+  --color-v: var(--v);
+  --color-c: var(--c);
+
+  --font-display: var(--font-bricolage), "Geist", system-ui, sans-serif;
+  --font-sans: var(--font-geist), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Layout breaks from the mockup: 480px and 800px. */
+  --breakpoint-sm: 30.0625rem;
+  --breakpoint-md: 50.0625rem;
+
+  /* shadcn/ui names, pointed at the tokens above so both themes stay in sync. */
+  --color-background: var(--bg);
+  --color-foreground: var(--fg);
+  --color-card-foreground: var(--fg);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--fg);
+  --color-primary: var(--fg);
+  --color-primary-foreground: var(--bg);
+  --color-secondary: color-mix(in srgb, var(--fg) 6%, var(--card));
+  --color-secondary-foreground: var(--fg);
+  --color-muted: color-mix(in srgb, var(--line) 70%, transparent);
+  --color-muted-foreground: var(--mut);
+  --color-accent: color-mix(in srgb, var(--fg) 6%, var(--card));
+  --color-accent-foreground: var(--fg);
+  --color-destructive: var(--c);
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: var(--v);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition:
+      background-color 0.3s,
+      color 0.3s;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--v);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--v) 35%, transparent);
+  }
+
+  [id] {
+    scroll-margin-top: 24px;
+  }
+}
+
+@layer components {
+  .wrap {
+    position: relative;
+    margin-inline: auto;
+    max-width: 1040px;
+    padding-left: max(20px, env(safe-area-inset-left, 0px));
+    padding-right: max(20px, env(safe-area-inset-right, 0px));
+  }
+
+  .grad {
+    background: linear-gradient(90deg, var(--v), var(--c));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: var(--v);
+    -webkit-text-fill-color: transparent;
+  }
+
+  .label {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--mut);
+  }
+
+  /* Soft color glows. They drift very slowly unless reduced motion is on. */
+  .glow {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(90px);
+    opacity: var(--glow);
+    pointer-events: none;
+    will-change: transform;
+    transition: opacity 0.3s;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .glow {
+      animation: glow-drift var(--drift, 48s) ease-in-out infinite alternate;
+    }
+  }
+
+  /* Selected work card. --g is the card's own accent, set inline. */
+  .case {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    min-height: 230px;
+    padding: 24px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--card);
+    transition:
+      transform 0.25s ease,
+      border-color 0.25s,
+      background-color 0.3s;
+  }
+
+  .case::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    width: 62%;
+    aspect-ratio: 1;
+    right: -22%;
+    top: -46%;
+    border-radius: 9999px;
+    background: var(--g);
+    filter: blur(56px);
+    opacity: calc(var(--glow) * 0.8);
+    transition:
+      opacity 0.3s,
+      transform 0.4s ease;
+  }
+
+  @media (hover: hover) {
+    .case:hover {
+      border-color: color-mix(in srgb, var(--g) 60%, var(--line));
+    }
+
+    .case:hover::before {
+      opacity: calc(var(--glow) * 1.7);
+      transform: scale(1.25);
+    }
+  }
+
+  /* Only cards that are links lift and nudge their arrow; the rest just glow. */
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .case-link:hover {
+      transform: translateY(-4px);
+    }
+
+    .case-link:hover .case-arrow {
+      transform: translate(2px, -2px);
+    }
+  }
+
+  .case-link:has(a:focus-visible) {
+    outline: 2px solid var(--v);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .case,
+    .case::before {
+      transition: none;
+    }
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 10px;
+    padding: 11px 18px;
+    font-weight: 500;
+    line-height: 1.4;
+    border: 1px solid var(--fg);
+    background: var(--fg);
+    color: var(--bg);
+    transition:
+      transform 0.2s,
+      background-color 0.3s,
+      border-color 0.3s,
+      color 0.3s,
+      opacity 0.2s;
+  }
+
+  .btn:hover {
+    opacity: 0.88;
+  }
+
+  .btn-ghost {
+    background: color-mix(in srgb, var(--card) 70%, transparent);
+    color: var(--fg);
+    border-color: var(--line);
+  }
+
+  .btn-ghost:hover {
+    opacity: 1;
+    border-color: color-mix(in srgb, var(--fg) 35%, var(--line));
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .btn:active {
+      transform: translateY(1px);
+    }
+  }
+}
+
+/*
+ * During the theme wipe the new page is captured right after the class flips. Turn off color
+ * transitions for that moment so the capture shows the final colors, not the start of a fade.
+ */
+:root:active-view-transition-type(animate-ui-theme),
+:root:active-view-transition-type(animate-ui-theme) *,
+:root:active-view-transition-type(animate-ui-theme) *::before,
+:root:active-view-transition-type(animate-ui-theme) *::after {
+  transition: none !important;
+}
+
+@keyframes glow-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-28px, 18px, 0) scale(1.04);
+  }
+  100% {
+    transform: translate3d(16px, -22px, 0) scale(0.98);
+  }
+}

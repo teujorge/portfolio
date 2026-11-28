@@ -1,0 +1,62 @@
+name: Resume PDF
+
+# main only takes changes through reviewed pull requests, so the PDF is built on the
+# pull request and committed to its branch. It then reaches main with the merge.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+    paths:
+      - "src/content/**"
+      - "src/app/resume/**"
+      - "src/app/layout.tsx"
+      - "src/app/globals.css"
+      - "scripts/resume-pdf.mjs"
+      - "next.config.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/resume-pdf.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: resume-pdf-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-pdf:
+    # Forks can't be pushed to with this token.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The PR branch itself, not the merge commit, so the PDF can be pushed back to it.
+          ref: ${{ github.head_ref || github.ref_name }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: package.json
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx playwright install --with-deps chromium
+
+      - run: npm run resume:pdf
+
+      # Pushes made with GITHUB_TOKEN don't start new workflow runs, so this can't loop.
+      - name: Commit the PDF if it changed
+        run: |
+          if git diff --quiet -- public/Matheus_Jorge_Resume.pdf; then
+            echo "Resume PDF unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/Matheus_Jorge_Resume.pdf
+          git commit -m "Update resume PDF"
+          git push
