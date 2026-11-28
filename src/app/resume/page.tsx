@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import Link from "next/link";
 import { displayUrl, monthRange, onResume, profile, publicLinks } from "@/content/profile";
 import { pageMetadata } from "../_meta/seo";
+import { ResumeRoot } from "./resume-root";
 import "./resume.css";
 
 /**
@@ -33,6 +34,7 @@ export default function ResumePage() {
 
   return (
     <div className={`rs-screen ${resumeFont.variable}`}>
+      <ResumeRoot />
       <nav className="rs-bar" aria-label="Resume actions">
         <Link href="/">← Back to site</Link>
         <a href={links.resume} download>

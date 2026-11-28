@@ -53,6 +53,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       suppressHydrationWarning
+      // Tells Next to switch smooth scrolling off while it changes pages. Without it a new page can land part way down.
+      data-scroll-behavior="smooth"
       className={`${bricolage.variable} ${geist.variable} ${geistMono.variable}`}
     >
       <body>

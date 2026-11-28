@@ -1,10 +1,11 @@
 /*
  * Resume route. Always black on white, whatever the site theme, on screen and in print.
- * Every rule is scoped to the resume markup so nothing leaks into other pages
- * after a client-side navigation.
+ * Rules are scoped to the resume markup. The two page-level rules below key off
+ * html[data-resume], which <ResumeRoot /> sets only while the resume is on screen,
+ * so nothing leaks into other pages after a client-side navigation.
  */
 
-:root:root:has(.rs-page) {
+:root:root[data-resume] {
   --bg: #ffffff;
   --fg: #000000;
   --mut: #333333;
@@ -14,7 +15,7 @@
   background: #ffffff;
 }
 
-body:has(.rs-page) {
+:root[data-resume] body {
   background: #ffffff;
   color: #000000;
   transition: none;
@@ -26,6 +27,7 @@ body:has(.rs-page) {
   min-height: 100vh;
   background: #ffffff;
   color: #000000;
+  color-scheme: light;
   font-family: var(--rs-font);
   padding: 24px 16px 48px;
 }
@@ -202,7 +204,7 @@ body:has(.rs-page) {
 }
 
 @media print {
-  body:has(.rs-page) {
+  :root[data-resume] body {
     background: #ffffff;
   }
 
