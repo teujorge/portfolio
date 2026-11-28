@@ -1,0 +1,116 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { displayUrl, monthRange, profile } from "@/content/profile";
+import "./resume.css";
+
+export const metadata: Metadata = {
+  title: `Resume, ${profile.name}`,
+  description: `Resume of ${profile.name}, ${profile.title}. Experience, projects, education and skills.`,
+  alternates: { canonical: "/resume" },
+};
+
+export default function ResumePage() {
+  const { name, title, location, email, links, summary, experience, projects, education, skills } = profile;
+
+  return (
+    <div className="rs-screen">
+      <nav className="rs-bar" aria-label="Resume actions">
+        <Link href="/">← Back to site</Link>
+        <a href={links.resume} download>
+          Download PDF
+        </a>
+      </nav>
+
+      <main className="rs-page">
+        <header className="rs-head">
+          <h1>{name}</h1>
+          <p className="rs-title">{title}</p>
+          <p className="rs-contact">
+            <span>{location}</span>
+            <a href={`mailto:${email}`}>{email}</a>
+            <a href={links.site}>{displayUrl(links.site)}</a>
+            <a href={links.github}>{displayUrl(links.github)}</a>
+            <a href={links.linkedin}>{displayUrl(links.linkedin)}</a>
+          </p>
+        </header>
+
+        <section aria-labelledby="rs-summary">
+          <h2 id="rs-summary">Summary</h2>
+          <p>{summary}</p>
+        </section>
+
+        <section aria-labelledby="rs-experience">
+          <h2 id="rs-experience">Experience</h2>
+          {experience.map((job) => (
+            <article key={job.id} className="rs-item">
+              <div className="rs-row">
+                <h3>
+                  {job.role}, {job.company}
+                  <span className="rs-loc"> · {job.location}</span>
+                </h3>
+                <p className="rs-date">{monthRange(job.start, job.end)}</p>
+              </div>
+              <ul>
+                {job.highlights.map((h) => (
+                  <li key={h}>{h}</li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </section>
+
+        <section aria-labelledby="rs-projects">
+          <h2 id="rs-projects">Projects</h2>
+          {projects.map((project) => (
+            <article key={project.id} className="rs-item">
+              <div className="rs-row">
+                <h3>
+                  {project.name}
+                  <span className="rs-loc"> · {project.stack.join(", ")}</span>
+                </h3>
+                {project.links.length > 0 && (
+                  <p className="rs-links">
+                    {project.links.map((l) => (
+                      <a key={l.href} href={l.href}>
+                        {l.label}
+                      </a>
+                    ))}
+                  </p>
+                )}
+              </div>
+              <p>{project.description}</p>
+            </article>
+          ))}
+        </section>
+
+        <section aria-labelledby="rs-education">
+          <h2 id="rs-education">Education</h2>
+          {education.map((e) => (
+            <div key={e.school} className="rs-row">
+              <h3>
+                {e.school}
+                <span className="rs-loc">
+                  {" "}
+                  · {e.degree}
+                  {e.minor ? `, minor in ${e.minor}` : ""} · {e.location}
+                </span>
+              </h3>
+              <p className="rs-date">{e.year}</p>
+            </div>
+          ))}
+        </section>
+
+        <section aria-labelledby="rs-skills">
+          <h2 id="rs-skills">Skills</h2>
+          <ul className="rs-skills">
+            {skills.map((group) => (
+              <li key={group.id}>
+                <strong>{group.label}:</strong> {group.items.join(", ")}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </main>
+    </div>
+  );
+}
