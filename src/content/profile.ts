@@ -256,8 +256,9 @@ export const profile = {
       summary: "Modernizing a legacy chargebacks app across frontend, backend, APIs and database.",
       highlights: [
         "Modernize CPO, a legacy chargebacks application, owning features across frontend design, backend services, APIs, database changes, and release delivery, while collaborating with the team on technical decisions and sharing implementation knowledge.",
-        "Owned Intelihub's React Native (Expo) mobile app and contributed to its Next.js web app and backend services, partnering with the VP/tech lead on UX, API design, implementation trade-offs, and production releases across web, iOS, and Android.",
-        "Built PDSC Academy end to end with Next.js/TypeScript, Prisma/MySQL on AWS RDS, Cognito authentication, and ECS deployment.",
+        "Owned Intelihub's React Native (Expo) mobile app as sole developer: user flows, REST API integrations, push notifications (FCM/APNs), Sentry monitoring, and App Store and Google Play releases with frequent EAS builds.",
+        "Contributed to Intelihub's Next.js web app, used by clinicians for medical documentation, and its backend services, partnering with the VP/tech lead on UX, API design, and implementation trade-offs.",
+        "Built PDSC Academy, a payment-disputes certification platform, end to end with Next.js/TypeScript, Prisma/MySQL on AWS RDS, Cognito authentication, and ECS deployment.",
         "Use AI daily to accelerate debugging, refactoring, and delivery across unfamiliar languages and frameworks, including custom Swift/Kotlin modules for background execution and audio streaming.",
       ],
       notes: [
@@ -497,7 +498,7 @@ export const profile = {
     {
       id: "backend",
       label: "Backend and data",
-      items: ["TypeScript", "REST APIs", "Python", "FastAPI", "Prisma", "MySQL", "PostgreSQL"],
+      items: ["TypeScript", "Node.js", "REST APIs", "Python", "FastAPI", "Prisma", "MySQL", "PostgreSQL"],
       summary: "REST APIs, Python, FastAPI, Prisma, PostgreSQL, MySQL",
     },
     {
@@ -515,7 +516,15 @@ export const profile = {
     {
       id: "mobile",
       label: "Mobile",
-      items: ["React Native", "Expo", "EAS Build", "iOS and Android", "Native Modules (Swift/Kotlin)"],
+      items: [
+        "React Native",
+        "Expo",
+        "EAS Build",
+        "iOS and Android",
+        "App Store and Google Play publishing",
+        "Push Notifications (FCM/APNs)",
+        "Native Modules (Swift/Kotlin)",
+      ],
       summary: "React Native, Expo, EAS Build, Swift and Kotlin modules",
     },
     {

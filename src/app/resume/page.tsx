@@ -13,6 +13,8 @@ import "./resume.css";
 const resumeFont = localFont({
   src: [
     { path: "../../../node_modules/geist/dist/fonts/geist-sans/Geist-Regular.woff2", weight: "400", style: "normal" },
+    { path: "../../../node_modules/geist/dist/fonts/geist-sans/Geist-Medium.woff2", weight: "500", style: "normal" },
+    { path: "../../../node_modules/geist/dist/fonts/geist-sans/Geist-SemiBold.woff2", weight: "600", style: "normal" },
     { path: "../../../node_modules/geist/dist/fonts/geist-sans/Geist-Bold.woff2", weight: "700", style: "normal" },
   ],
   variable: "--font-resume",
@@ -25,6 +27,11 @@ export const metadata: Metadata = pageMetadata({
   path: "/resume",
 });
 
+/**
+ * The sheet is one column of real text in reading order (name, contact, summary, experience,
+ * projects, education, skills) with plain section headings, so resume parsers read it cleanly.
+ * The look comes from CSS only.
+ */
 export default function ResumePage() {
   const { name, title, location, email, links, summary } = profile;
   const experience = onResume(profile.experience);
@@ -36,28 +43,36 @@ export default function ResumePage() {
     <div className={`rs-screen ${resumeFont.variable}`}>
       <ResumeRoot />
       <nav className="rs-bar" aria-label="Resume actions">
-        <Link href="/">← Back to site</Link>
-        <a href={links.resume} download>
+        <Link href="/" className="rs-back">
+          <span aria-hidden="true">←</span> Back to site
+        </Link>
+        <a href={links.resume} download className="rs-download">
           Download PDF
         </a>
       </nav>
 
       <main className="rs-page">
         <header className="rs-head">
-          <h1>{name}</h1>
-          <p className="rs-title">{title}</p>
-          <p className="rs-contact">
-            <span>{location}</span>
-            <a href={`mailto:${email}`}>{email}</a>
-            <a href={links.site}>{displayUrl(links.site)}</a>
-            <a href={links.github}>{displayUrl(links.github)}</a>
-            <a href={links.linkedin}>{displayUrl(links.linkedin)}</a>
-          </p>
+          <div>
+            <h1>{name}</h1>
+            <p className="rs-title">{title}</p>
+          </div>
+          <address className="rs-contact">
+            <p>
+              <span>{location}</span>
+              <a href={`mailto:${email}`}>{email}</a>
+              <a href={links.site}>{displayUrl(links.site)}</a>
+            </p>
+            <p>
+              <a href={links.github}>{displayUrl(links.github)}</a>
+              <a href={links.linkedin}>{displayUrl(links.linkedin)}</a>
+            </p>
+          </address>
         </header>
 
         <section aria-labelledby="rs-summary">
           <h2 id="rs-summary">Summary</h2>
-          <p>{summary}</p>
+          <p className="rs-summary">{summary}</p>
         </section>
 
         <section aria-labelledby="rs-experience">
@@ -66,7 +81,8 @@ export default function ResumePage() {
             <article key={job.id} className="rs-item">
               <div className="rs-row">
                 <h3>
-                  {job.role}, {job.company}
+                  {job.role}
+                  <span className="rs-org">, {job.company}</span>
                   <span className="rs-loc"> · {job.location}</span>
                 </h3>
                 <p className="rs-date">{monthRange(job.start, job.end)}</p>
@@ -111,7 +127,6 @@ export default function ResumePage() {
               <h3>
                 {e.school}
                 <span className="rs-loc">
-                  {" "}
                   {e.degree ? ` · ${e.degree}` : ""}
                   {e.minor ? `, minor in ${e.minor}` : ""} · {e.location}
                 </span>
@@ -126,7 +141,7 @@ export default function ResumePage() {
           <ul className="rs-skills">
             {skills.map((group) => (
               <li key={group.id}>
-                <strong>{group.label}:</strong> {group.items.join(", ")}
+                <strong>{group.label}:</strong> <span>{group.items.join(", ")}</span>
               </li>
             ))}
           </ul>

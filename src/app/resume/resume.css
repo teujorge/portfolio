@@ -1,50 +1,64 @@
 /*
- * Resume route. Always black on white, whatever the site theme, on screen and in print.
- * Rules are scoped to the resume markup. The two page-level rules below key off
- * html[data-resume], which <ResumeRoot /> sets only while the resume is on screen,
- * so nothing leaks into other pages after a client-side navigation.
+ * Resume route. On screen it is a white sheet on the site's own background, in either theme.
+ * In print it is the sheet alone: one Letter page, black on white.
+ *
+ * Every rule is scoped to the resume markup. The print rules for <html> and <body> key off
+ * html[data-resume], which <ResumeRoot /> sets only while the resume is on screen, so nothing
+ * leaks into other pages after a client-side navigation.
  */
-
-:root:root[data-resume] {
-  --bg: #ffffff;
-  --fg: #000000;
-  --mut: #333333;
-  --line: #cccccc;
-  --v: #000000;
-  color-scheme: light;
-  background: #ffffff;
-}
-
-:root[data-resume] body {
-  background: #ffffff;
-  color: #000000;
-  transition: none;
-}
 
 .rs-screen {
   /* Static Geist bundled with the app (next/font/local), so the PDF looks the same on every machine and in CI. */
   --rs-font: var(--font-resume), Helvetica, Arial, sans-serif;
+  /* The sheet's own colors. They never follow the site theme. */
+  --rs-ink: #14161c;
+  --rs-mut: #585e70;
+  --rs-line: #e1e3ea;
+  --rs-dot: #b4b8c6;
+  --rs-accent: #5b3df0;
   min-height: 100vh;
-  background: #ffffff;
-  color: #000000;
-  color-scheme: light;
-  font-family: var(--rs-font);
-  padding: 24px 16px 48px;
+  padding: 20px 16px 64px;
 }
 
 .rs-bar {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 16px;
   max-width: 8.5in;
-  margin: 0 auto 12px;
+  margin: 0 auto 16px;
   font-size: 14px;
 }
 
-.rs-bar a {
-  color: #000000;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.rs-back {
+  color: var(--mut);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.rs-back:hover {
+  color: var(--fg);
+}
+
+.rs-download {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 500;
+  text-decoration: none;
+  transition: opacity 0.15s;
+}
+
+.rs-download:hover {
+  opacity: 0.88;
+}
+
+.rs-back:focus-visible,
+.rs-download:focus-visible {
+  outline: 2px solid var(--v);
+  outline-offset: 3px;
+  border-radius: 999px;
 }
 
 .rs-page {
@@ -53,13 +67,19 @@
   max-width: 8.5in;
   margin: 0 auto;
   padding: 0.5in;
-  border: 1px solid #d6d6d6;
-  font-family: var(--rs-font);
-  font-size: 10pt;
-  line-height: 1.17;
-  color: #000000;
+  border-radius: 6px;
   background: #ffffff;
+  color: var(--rs-ink);
+  color-scheme: light;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--fg) 10%, transparent),
+    0 28px 70px -28px rgba(0, 0, 0, 0.55);
+  font-family: var(--rs-font);
+  /* Sized so the whole resume fits one Letter page with a little room. scripts/resume-pdf.mjs fails the build if it does not. */
+  font-size: 9.1pt;
+  line-height: 1.28;
   overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
 }
 
 .rs-page a {
@@ -68,75 +88,103 @@
 }
 
 .rs-page a:hover {
-  text-decoration: underline;
+  color: var(--rs-accent);
 }
 
 .rs-page h1,
 .rs-page h2,
 .rs-page h3,
 .rs-page p,
-.rs-page ul {
+.rs-page ul,
+.rs-page address {
   margin: 0;
   padding: 0;
+  font-style: normal;
 }
 
+/* Name on the left, contact details on the right. */
 .rs-head {
-  text-align: center;
-  margin-bottom: 3pt;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 6pt 16pt;
+  padding-bottom: 8pt;
+  border-bottom: 1px solid var(--rs-line);
 }
 
 .rs-page h1 {
-  font-size: 18pt;
+  font-size: 23pt;
   font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: 0.01em;
+  line-height: 1;
+  letter-spacing: -0.025em;
 }
 
 .rs-title {
-  font-size: 11pt;
-  margin-top: 2pt;
+  margin-top: 5pt;
+  font-size: 10.5pt;
+  font-weight: 500;
+  color: var(--rs-mut);
 }
 
 .rs-contact {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0 6pt;
-  margin-top: 3pt;
+  flex: none;
+  font-size: 8.8pt;
+  line-height: 1.5;
+  color: var(--rs-mut);
+  text-align: right;
 }
 
-.rs-contact > * + *::before,
+.rs-contact > p > * + *::before,
 .rs-links > * + *::before {
-  content: "|";
-  margin-right: 6pt;
-  color: #666666;
+  content: "·";
+  display: inline-block;
+  margin: 0 5pt;
+  color: var(--rs-dot);
 }
 
 .rs-page section {
-  margin-top: 6pt;
+  margin-top: 8.5pt;
 }
 
+/* Small colored label with a hairline running to the edge. */
 .rs-page h2 {
-  font-size: 10.5pt;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  border-bottom: 1px solid #000000;
-  padding-bottom: 1pt;
+  display: flex;
+  align-items: center;
+  gap: 8pt;
   margin-bottom: 3pt;
+  font-size: 7.8pt;
+  font-weight: 600;
+  line-height: 1.3;
+  /* Kept small on purpose: wide tracking makes PDF text extraction split the word into letters. */
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--rs-accent);
+}
+
+.rs-page h2::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--rs-line);
 }
 
 .rs-page h3 {
   font-size: 10pt;
-  font-weight: 700;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.rs-org {
+  font-weight: 600;
 }
 
 .rs-loc {
   font-weight: 400;
+  color: var(--rs-mut);
 }
 
 .rs-item + .rs-item {
-  margin-top: 4pt;
+  margin-top: 5pt;
 }
 
 .rs-row {
@@ -149,30 +197,45 @@
 
 .rs-date,
 .rs-links {
+  font-size: 8.8pt;
+  color: var(--rs-mut);
   white-space: nowrap;
-}
-
-.rs-links {
-  display: flex;
-  gap: 0 6pt;
+  font-variant-numeric: tabular-nums;
 }
 
 .rs-links a {
   text-decoration: underline;
+  text-decoration-color: var(--rs-dot);
+  text-underline-offset: 2pt;
 }
 
 .rs-item ul {
-  margin-top: 1pt;
-  padding-left: 12pt;
-  list-style: disc;
+  margin-top: 1.5pt;
+  list-style: none;
+}
+
+.rs-item li {
+  position: relative;
+  padding-left: 10pt;
+}
+
+.rs-item li::before {
+  content: "";
+  position: absolute;
+  left: 1.5pt;
+  top: 0.52em;
+  width: 3pt;
+  height: 3pt;
+  border-radius: 50%;
+  background: var(--rs-dot);
 }
 
 .rs-item li + li {
-  margin-top: 0;
+  margin-top: 0.5pt;
 }
 
 .rs-item > p {
-  margin-top: 1pt;
+  margin-top: 2pt;
 }
 
 .rs-skills {
@@ -183,9 +246,13 @@
   margin-top: 1pt;
 }
 
+.rs-skills strong {
+  font-weight: 600;
+}
+
 @media screen and (max-width: 600px) {
   .rs-screen {
-    padding: 16px 0 32px;
+    padding: 14px 0 40px;
   }
 
   .rs-bar {
@@ -193,8 +260,17 @@
   }
 
   .rs-page {
-    padding: 16px;
-    border-inline: 0;
+    padding: 20px 16px;
+    border-radius: 0;
+  }
+
+  .rs-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .rs-contact {
+    text-align: left;
   }
 }
 
@@ -204,8 +280,11 @@
 }
 
 @media print {
+  :root:root[data-resume],
   :root[data-resume] body {
     background: #ffffff;
+    color-scheme: light;
+    transition: none;
   }
 
   .rs-screen {
@@ -221,14 +300,11 @@
   .rs-page {
     max-width: none;
     padding: 0;
-    border: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
 
   .rs-page a:hover {
-    text-decoration: none;
-  }
-
-  .rs-links a {
-    text-decoration: none;
+    color: inherit;
   }
 }
