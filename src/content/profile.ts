@@ -141,6 +141,21 @@ export type CaseStudy = {
   source: { type: "experience"; id: string } | { type: "project"; id: string };
 };
 
+/**
+ * Another full wording of the resume, aimed at one kind of role. Kept so nothing he wrote is lost
+ * and a tailored resume can be built from it later. Not shown anywhere.
+ */
+export type ResumeVariant = {
+  id: string;
+  /** Where it came from. */
+  source: string;
+  title: string;
+  summary: string;
+  /** Bullets per experience id. Jobs left out use the main highlights. */
+  highlights: Record<string, string[]>;
+  skills: { label: string; items: string[] }[];
+};
+
 export type Profile = {
   name: string;
   title: string;
@@ -189,6 +204,8 @@ export type Profile = {
   caseStudies: CaseStudy[];
   locations: Location[];
   stays: Stay[];
+  /** Other wordings of the resume. Not shown. */
+  variants: ResumeVariant[];
 };
 
 export const profile = {
@@ -599,6 +616,54 @@ export const profile = {
       ],
     },
     { place: "clearwater", year: 2025, refs: [{ type: "experience", id: "chargebacks911" }] },
+  ],
+  variants: [
+    {
+      id: "mobile",
+      source: "Mobile-focused resume from June 2026 (written before the CPO work, so it has no CPO bullet).",
+      title: "Full-Stack Engineer · React Native & Expo · Mobile + Web",
+      summary:
+        "Frontend-leaning full-stack engineer with 4+ years building cross-platform mobile and web products end to end. Strongest in React Native / Expo on mobile and React / Next.js on the web, all in TypeScript, with hands-on REST API integration, authentication, and AWS-backed backend work. Comfortable taking sole ownership of an app, shipping and maintaining it on the Apple App Store and Google Play, and turning lean-team ambiguity into polished, reliable releases.",
+      highlights: {
+        chargebacks911: [
+          "Sole developer of the React Native (Expo) mobile app within the Intelihub platform, building user flows, REST API integrations, push notifications (FCM/APNs), Sentry monitoring, and cross-platform debugging across iOS and Android.",
+          "Partner with the VP/tech lead across the mobile app, the Next.js web app clinicians use for medical documentation, and backend services, contributing to UX, API design, implementation trade-offs, and release readiness in a lean product team.",
+          "Built PDSC Academy, a payment-disputes certification platform, as solo full-stack developer with Next.js and TypeScript, Prisma ORM, MySQL on AWS RDS, Cognito authentication, and ECS-hosted deployment.",
+          "Support App Store and Google Play release readiness with frequent EAS builds, writing custom native Swift and Kotlin modules for background execution and audio streaming where Expo's JS layer fell short, and using AI tooling daily for debugging, refactoring, and cross-stack delivery.",
+        ],
+      },
+      skills: [
+        {
+          label: "Mobile",
+          items: [
+            "React Native",
+            "Expo",
+            "EAS Build",
+            "iOS & Android",
+            "App Store & Google Play publishing",
+            "Push Notifications (FCM/APNs)",
+            "Native Modules (Swift/Kotlin)",
+          ],
+        },
+        {
+          label: "Frontend",
+          items: ["TypeScript", "JavaScript", "React", "Next.js", "HTML", "CSS", "Tailwind CSS", "UI/UX"],
+        },
+        { label: "Backend", items: ["Node.js", "REST APIs", "Python", "FastAPI", "Prisma", "MySQL", "PostgreSQL"] },
+        {
+          label: "Cloud & Tooling",
+          items: [
+            "AWS (RDS, ECS, Cognito)",
+            "Docker",
+            "GitHub",
+            "CI/CD",
+            "Authentication & Security",
+            "Agile/Scrum",
+            "AI-assisted development",
+          ],
+        },
+      ],
+    },
   ],
 } satisfies Profile;
 
