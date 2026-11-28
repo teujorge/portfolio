@@ -77,7 +77,7 @@
   font-family: var(--rs-font);
   /* Sized so the whole resume fits one Letter page with a little room. scripts/resume-pdf.mjs fails the build if it does not. */
   font-size: 9.1pt;
-  line-height: 1.28;
+  line-height: 1.22;
   overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
 }

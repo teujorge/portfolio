@@ -84,6 +84,14 @@ async function main() {
     const res = await page.goto(url, { waitUntil: "networkidle" });
     if (!res || res.status() !== 200) throw new Error(`GET ${url} returned ${res?.status()}`);
     await page.evaluate(() => document.fonts.ready);
+    // Report how full the page is (US Letter minus 0.5in margins is 7.5in x 10in = 720 x 960 CSS px),
+    // so a two-page failure says by how much.
+    await page.setViewportSize({ width: 720, height: 960 });
+    const used = await page.evaluate(() => {
+      const el = document.querySelector(".rs-page");
+      return el ? Math.ceil(el.getBoundingClientRect().height) : null;
+    });
+    if (used !== null) console.log(`Content height: ${used}px of 960px (${960 - used}px to spare)`);
     await page.pdf({
       path: outFile,
       format: "Letter",
