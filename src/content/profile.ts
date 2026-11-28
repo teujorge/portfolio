@@ -100,6 +100,16 @@ export type Profile = {
     headline: string;
     headlineAccent: string;
   };
+  lab: {
+    headline: string;
+    lede: string;
+  };
+  /** Copy for the "Where I've lived" section, shown when the earth is not in the hero. */
+  places: {
+    label: string;
+    headline: string;
+    lede: string;
+  };
   experience: Experience[];
   projects: Project[];
   education: Education[];
@@ -134,6 +144,15 @@ export const profile = {
   contact: {
     headline: "Let's build",
     headlineAccent: "something.",
+  },
+  lab: {
+    headline: "Small things I build for fun.",
+    lede: "Boids, Snake, Monty Hall, Sierpinski. This flock is the boids one, running live. Move your cursor through it.",
+  },
+  places: {
+    label: "Where I've lived",
+    headline: "Grew up moving around.",
+    lede: "The Americas, the Middle East and back. Drag the globe to spin it.",
   },
   experience: [
     {
@@ -331,4 +350,16 @@ export function stackGroups(p: Pick<Profile, "skills" | "stackOrder">): SkillGro
   return p.stackOrder
     .map((id) => p.skills.find((s) => s.id === id))
     .filter((s): s is SkillGroup => s !== undefined);
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "Jun 2025" */
+export function monthYear(date: YearMonth): string {
+  return `${MONTHS[date.month - 1]} ${date.year}`;
+}
+
+/** "Jun 2025 – Present" or "Jul 2024 – Jun 2025", for the resume. */
+export function monthRange(start: YearMonth, end: YearMonth | null): string {
+  return `${monthYear(start)} – ${end ? monthYear(end) : "Present"}`;
 }
