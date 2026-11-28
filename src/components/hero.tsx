@@ -1,9 +1,6 @@
-import { Boids } from "@/components/boids";
 import { Earth } from "@/components/earth";
 import { Nav, type NavItem } from "@/components/nav";
 import { profile, routeStops } from "@/content/profile";
-
-export type HeroVisual = "earth" | "boids";
 
 const NAV: NavItem[] = [
   { label: "Work", href: "#work" },
@@ -13,13 +10,8 @@ const NAV: NavItem[] = [
   { label: "Contact", href: "#contact", optional: true },
 ];
 
-/**
- * "earth": globe on the right, a very faint flock behind everything.
- * "boids": a stronger flock fills the hero, the globe moves to its own section.
- */
-export function Hero({ visual = "earth" }: { visual?: HeroVisual }) {
+export function Hero() {
   const { hero, links, name } = profile;
-  const earth = visual === "earth";
 
   return (
     <header id="top" className="relative overflow-hidden">
@@ -33,7 +25,6 @@ export function Hero({ visual = "earth" }: { visual?: HeroVisual }) {
         className="glow right-[220px] top-[380px] hidden size-[360px] bg-c [opacity:calc(var(--glow)*.55)] md:block"
         style={{ "--drift": "64s", animationDelay: "-20s" } as React.CSSProperties}
       />
-      {earth ? <Boids count={50} opacity={0.09} /> : <Boids count={110} opacity={0.3} />}
       {/* Fades the glows into the page below. */}
       <div
         aria-hidden="true"
@@ -44,7 +35,7 @@ export function Hero({ visual = "earth" }: { visual?: HeroVisual }) {
         <Nav logo="mj" items={NAV} />
 
         <div
-          className={`grid grid-cols-1 items-center gap-x-10 gap-y-6 pt-6 pb-12 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] md:pt-11 md:pb-[76px] ${earth ? "" : "md:min-h-[460px]"}`}
+          className={`grid grid-cols-1 items-center gap-x-10 gap-y-6 pt-6 pb-12 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] md:pt-11 md:pb-[76px]`}
         >
           <div>
             <p className="flex flex-wrap items-center gap-x-[18px] gap-y-1.5 font-mono text-[13px] text-mut">
@@ -68,13 +59,11 @@ export function Hero({ visual = "earth" }: { visual?: HeroVisual }) {
             </div>
           </div>
 
-          {earth && (
-            <Earth
+          <Earth
               stops={routeStops(profile)}
               label={`Globe tracing the cities ${name} has lived and worked in`}
               className="max-w-[340px] justify-self-center md:max-w-[460px]"
-            />
-          )}
+          />
         </div>
       </div>
     </header>

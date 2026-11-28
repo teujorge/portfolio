@@ -132,6 +132,8 @@ export type CaseStudy = {
   tags: string[];
   /** Glow color for the card. */
   accent: string;
+  /** Makes the whole card a link. */
+  href?: string;
   /** Shown in Selected work. Keep it to four. */
   featured: boolean;
   source: { type: "experience"; id: string } | { type: "project"; id: string };
@@ -169,12 +171,6 @@ export type Profile = {
     headlineAccent: string;
   };
   lab: {
-    headline: string;
-    lede: string;
-  };
-  /** Copy for the "Where I've lived and worked" section, shown when the earth is not in the hero. */
-  places: {
-    label: string;
     headline: string;
     lede: string;
   };
@@ -220,11 +216,6 @@ export const profile = {
   lab: {
     headline: "Small things I build for fun.",
     lede: "Boids, Snake, Monty Hall, Sierpinski. This flock is the boids one, running live. Move your cursor through it.",
-  },
-  places: {
-    label: "Where I've lived and worked",
-    headline: "Grew up moving around.",
-    lede: "The Americas, the Middle East and back. Drag the globe to spin it.",
   },
   experience: [
     {
@@ -336,7 +327,11 @@ export const profile = {
       summary: "Inventory operations app on the App Store and Google Play, built and published alone.",
       description:
         "Built and published a cross-platform inventory-operations product end to end: Expo/React Native app, Next.js admin tooling, backend, PostgreSQL database, and marketing site. Live on the App Store and Google Play, covering stock verification, XML receipt workflows, discrepancy tracking, and PostHog product analytics.",
-      links: [],
+      links: [
+        { label: "about.nofii.app", href: "https://about.nofii.app" },
+        { label: "App Store", href: "https://apps.apple.com/br/app/nofii/id6743251151" },
+        { label: "Google Play", href: "https://play.google.com/store/apps/details?id=app.nofii" },
+      ],
     },
     {
       id: "moviematter",
@@ -483,6 +478,7 @@ export const profile = {
       tags: ["Expo", "React Native", "Next.js", "Prisma", "PostgreSQL"],
       accent: "#8b6cff",
       featured: true,
+      href: "https://about.nofii.app",
       source: { type: "project", id: "nofii" },
     },
     {

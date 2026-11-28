@@ -33,16 +33,6 @@ Everything about Matheus lives in [`src/content/profile.ts`](src/content/profile
 - **The globe:** `locations` lists each place once and `stays` lists the moves in order. Each stay can link a job or school with `refs`. A remote job attaches to the city he lived in at the time. The last stay is shown as "Now".
 - **Skills:** `skills` holds the full lists for the resume, and `stackOrder` picks the order on the site.
 
-### Hero: globe or flock
-
-One line in [`src/app/page.tsx`](src/app/page.tsx) picks what the hero shows:
-
-```ts
-const HERO_VISUAL = "earth" as HeroVisual; // or "boids"
-```
-
-With `"boids"` the flock fills the hero and the globe moves to its own "Where I've lived and worked" section further down.
-
 ## Resume PDF
 
 `public/Matheus_Jorge_Resume.pdf` is committed so the latest copy is always on GitHub, and the site's Resume buttons link to it.
