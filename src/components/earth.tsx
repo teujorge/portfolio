@@ -41,11 +41,18 @@ const LABEL_SHIFT = labelMotion.shift;
 const CAPTION_FADE = 480;
 const CAPTION_EASE = "cubic-bezier(0.45, 0, 0.55, 1)";
 /** A touch of blur on the text going out and coming in, so the two never look doubled. */
-const CAPTION_BLUR = "3px";
+const CAPTION_BLUR = "2px";
+/**
+ * The old text is gone by this share of the fade and the new text starts at this share. They overlap
+ * in the middle, so the line is never blank, but neither sits at full strength over the other.
+ */
+const CAPTION_OUT_BY = 0.62;
+const CAPTION_IN_FROM = 0.28;
 /** One stacked layer of caption text. All layers of a piece share the same grid cell. */
 const CAPTION_LAYER = "col-start-1 row-start-1 whitespace-pre";
 /** One piece of the caption (a year, a city, a number...). Only pieces whose text changes animate. */
-const CAPTION_PIECE = "inline-grid justify-items-center";
+/* The single column is as wide as the piece itself, so while the width eases both layers stay centered on it. */
+const CAPTION_PIECE = "inline-grid grid-cols-[minmax(0,1fr)] justify-items-center";
 
 /** Camera spring stiffness (rad/s). Critically damped, so it settles without overshoot. */
 const CAMERA_W = 7;
@@ -256,6 +263,7 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
       const fadeIn = next.animate(
         [
           { opacity: 0, filter: `blur(${CAPTION_BLUR})` },
+          { opacity: 0, filter: `blur(${CAPTION_BLUR})`, offset: CAPTION_IN_FROM },
           { opacity: 1, filter: "blur(0)" },
         ],
         timing,
@@ -263,6 +271,7 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
       current.animate(
         [
           { opacity: 1, filter: "blur(0)" },
+          { opacity: 0, filter: `blur(${CAPTION_BLUR})`, offset: CAPTION_OUT_BY },
           { opacity: 0, filter: `blur(${CAPTION_BLUR})` },
         ],
         { ...timing, fill: "forwards" },
