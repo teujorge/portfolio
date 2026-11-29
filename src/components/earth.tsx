@@ -37,9 +37,13 @@ const LABEL_MAX_WAIT = 600;
 const LABEL_IN = labelMotion.in.duration * 1000;
 const LABEL_OUT = labelMotion.out.duration * 1000;
 const LABEL_SHIFT = labelMotion.shift;
-/** Each half of the caption crossfade (out, then in). */
-const CAPTION_FADE = (crossfade.duration * 1000) / 2;
+/** The caption under the globe rolls from one stop to the next in one overlapping motion. */
+const CAPTION_ROLL = Math.max(320, crossfade.duration * 1000 * 1.6);
 const CAPTION_EASE = `cubic-bezier(${crossfade.ease.join(",")})`;
+/** How far the caption text drifts while it rolls. Small, so it reads as a swap, not a scroll. */
+const CAPTION_SHIFT = "0.4em";
+/** One stacked line of caption text. All layers share the same grid cell. */
+const CAPTION_LAYER = "col-start-1 row-start-1 will-change-[opacity,transform]";
 /** Camera spring stiffness (rad/s). Critically damped, so it settles without overshoot. */
 const CAMERA_W = 7;
 /** How fast a flick decays, per second. */
@@ -220,33 +224,58 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
     };
     readColors();
 
-    // ---- Caption under the globe, crossfaded between stops ----
-    /** -1 until the first frame, which sets the caption and count without a fade. */
+    // ---- Caption under the globe, rolled between stops ----
+    // Each line is a one-cell grid. The new text is stacked on top of the old one and they cross
+    // over in a single motion (old drifts up and out, new rises in), so there is never a blank
+    // beat between them. The cell is as tall as its tallest layer, so nothing below it moves.
+    /** -1 until the first frame, which sets the caption and count without motion. */
     let captionIdx = -1;
-    let captionTimer = 0;
-    const setCaption = (i: number) => {
-      const el = captionRef.current;
-      if (i === captionIdx || !el) return;
-      const first = captionIdx < 0;
-      captionIdx = i;
-      window.clearTimeout(captionTimer);
-      // The place count ticks up with the caption.
-      const count = placesSummary(stops.slice(0, i + 1));
-      if (reduce || first) {
-        el.textContent = stopLabel(C[i]);
-        if (countRef.current) countRef.current.textContent = count;
+    const roll = (box: HTMLElement | null, text: string, animate: boolean) => {
+      if (!box) return;
+      const layers = Array.from(box.children) as HTMLElement[];
+      const current = layers[layers.length - 1];
+      if (current?.textContent === text) return;
+      // Anything still leaving from an earlier change goes now; only the latest layer crosses over.
+      for (const old of layers.slice(0, -1)) old.remove();
+      const next = document.createElement("span");
+      next.className = CAPTION_LAYER;
+      next.textContent = text;
+      box.append(next);
+      if (!current) return;
+      if (!animate) {
+        current.remove();
         return;
       }
-      el.style.opacity = "0";
-      if (countRef.current) countRef.current.style.opacity = "0";
-      captionTimer = window.setTimeout(() => {
-        el.textContent = stopLabel(C[captionIdx]);
-        el.style.opacity = "1";
-        if (countRef.current) {
-          countRef.current.textContent = placesSummary(stops.slice(0, captionIdx + 1));
-          countRef.current.style.opacity = "1";
-        }
-      }, CAPTION_FADE);
+      const timing = { duration: CAPTION_ROLL, easing: CAPTION_EASE, fill: "both" as const };
+      next.animate(
+        [
+          { opacity: 0, transform: `translateY(${CAPTION_SHIFT})`, filter: "blur(2px)" },
+          { opacity: 1, transform: "none", filter: "blur(0)" },
+        ],
+        timing,
+      ).finished.then(
+        (a) => a.cancel(),
+        () => {},
+      );
+      current.setAttribute("aria-hidden", "true");
+      current.animate(
+        [
+          { opacity: 1, transform: "none", filter: "blur(0)" },
+          { opacity: 0, transform: `translateY(-${CAPTION_SHIFT})`, filter: "blur(2px)" },
+        ],
+        { ...timing, duration: CAPTION_ROLL * 0.75 },
+      ).finished.then(
+        () => current.remove(),
+        () => current.remove(),
+      );
+    };
+    const setCaption = (i: number) => {
+      if (i === captionIdx) return;
+      const animate = captionIdx >= 0 && !reduce;
+      captionIdx = i;
+      roll(captionRef.current, stopLabel(C[i]), animate);
+      // The place count ticks up with the caption (and stays still when it does not change).
+      roll(countRef.current, placesSummary(stops.slice(0, i + 1)), animate);
     };
 
     // ---- HTML labels ----
@@ -751,8 +780,7 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
       abort.abort();
       loop.destroy();
       stopTheme();
-      window.clearTimeout(captionTimer);
-      canvas.removeEventListener("pointerdown", onDown);
+        canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onCancel);
@@ -778,19 +806,13 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
         <span ref={liveRef} aria-live="polite" className="sr-only" />
       </div>
       <figcaption className="mt-1 text-center text-balance font-mono text-[13px] text-mut">
-        <b ref={captionRef} className="font-medium text-fg transition-opacity motion-reduce:transition-none"
-          style={{ transitionDuration: `${CAPTION_FADE}ms`, transitionTimingFunction: CAPTION_EASE }}
-        >
-          {stops[0] ? stopLabel(stops[0]) : ""}
+        {/* Server render and first paint show the first stop, which is where the tour starts. */}
+        <b ref={captionRef} className="inline-grid max-w-full justify-items-center font-medium text-fg">
+          <span className={CAPTION_LAYER}>{stops[0] ? stopLabel(stops[0]) : ""}</span>
         </b>
         <br />
-        {/* Server render shows the full count; the tour starts it at the first place. */}
-        <span
-          ref={countRef}
-          className="transition-opacity motion-reduce:transition-none"
-          style={{ transitionDuration: `${CAPTION_FADE}ms`, transitionTimingFunction: CAPTION_EASE }}
-        >
-          {placesSummary(stops)}
+        <span ref={countRef} className="inline-grid max-w-full justify-items-center">
+          <span className={CAPTION_LAYER}>{placesSummary(stops.slice(0, 1))}</span>
         </span>
         {note ? ` ${note}` : ""}
       </figcaption>
