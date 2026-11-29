@@ -720,16 +720,26 @@ export function routeStops(p: Pick<Profile, "locations" | "stays" | "experience"
   return stops;
 }
 
+/** stopLabel split into pieces, so the globe caption can animate only the piece that changes. */
+export function stopLabelParts(stop: RouteStop): string[] {
+  return [stop.current ? "Now" : String(stop.year), " · ", `${stop.name}, ${stop.country}`];
+}
+
 /** "1997 · San Diego, USA", or "Now · Clearwater, USA" for where he lives today. */
 export function stopLabel(stop: RouteStop): string {
-  return `${stop.current ? "Now" : stop.year} · ${stop.name}, ${stop.country}`;
+  return stopLabelParts(stop).join("");
+}
+
+/** placesSummary split into pieces (numbers and words apart), for the same reason. */
+export function placesSummaryParts(stops: RouteStop[]): string[] {
+  const places = new Set(stops.map((s) => s.place)).size;
+  const countries = new Set(stops.map((s) => s.country)).size;
+  return [String(places), places === 1 ? " city, " : " cities, ", String(countries), countries === 1 ? " country." : " countries."];
 }
 
 /** "10 cities, 6 countries." counted from unique places. */
 export function placesSummary(stops: RouteStop[]): string {
-  const places = new Set(stops.map((s) => s.place)).size;
-  const countries = new Set(stops.map((s) => s.country)).size;
-  return `${places} ${places === 1 ? "city" : "cities"}, ${countries} ${countries === 1 ? "country" : "countries"}.`;
+  return placesSummaryParts(stops).join("");
 }
 
 /** "2025 – now", "2024 – 2025", or "2020" when it starts and ends the same year. */

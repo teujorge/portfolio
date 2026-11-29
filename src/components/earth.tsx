@@ -2,9 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import { preload } from "react-dom";
-import { placesSummary, stopLabel, type RouteStop } from "@/content/profile";
+import { placesSummaryParts, stopLabelParts, type RouteStop } from "@/content/profile";
 import { createCanvasLoop, cssVar, onThemeChange, useReducedMotion, type Surface } from "@/lib/canvas";
-import { crossfade, label as labelMotion } from "@/lib/motion";
+import { label as labelMotion } from "@/lib/motion";
 
 const LAND_URL = "/data/land-dots.json";
 const D = Math.PI / 180;
@@ -37,13 +37,16 @@ const LABEL_MAX_WAIT = 600;
 const LABEL_IN = labelMotion.in.duration * 1000;
 const LABEL_OUT = labelMotion.out.duration * 1000;
 const LABEL_SHIFT = labelMotion.shift;
-/** The caption under the globe rolls from one stop to the next in one overlapping motion. */
-const CAPTION_ROLL = Math.max(320, crossfade.duration * 1000 * 1.6);
-const CAPTION_EASE = `cubic-bezier(${crossfade.ease.join(",")})`;
-/** How far the caption text drifts while it rolls. Small, so it reads as a swap, not a scroll. */
-const CAPTION_SHIFT = "0.4em";
-/** One stacked line of caption text. All layers share the same grid cell. */
-const CAPTION_LAYER = "col-start-1 row-start-1 will-change-[opacity,transform]";
+/** The caption under the globe crossfades between stops. Slow enough to read as calm, not as a blink. */
+const CAPTION_FADE = 480;
+const CAPTION_EASE = "cubic-bezier(0.45, 0, 0.55, 1)";
+/** A touch of blur on the text going out and coming in, so the two never look doubled. */
+const CAPTION_BLUR = "3px";
+/** One stacked layer of caption text. All layers of a piece share the same grid cell. */
+const CAPTION_LAYER = "col-start-1 row-start-1 whitespace-pre";
+/** One piece of the caption (a year, a city, a number...). Only pieces whose text changes animate. */
+const CAPTION_PIECE = "inline-grid justify-items-center";
+
 /** Camera spring stiffness (rad/s). Critically damped, so it settles without overshoot. */
 const CAMERA_W = 7;
 /** How fast a flick decays, per second. */
@@ -224,58 +227,74 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
     };
     readColors();
 
-    // ---- Caption under the globe, rolled between stops ----
-    // Each line is a one-cell grid. The new text is stacked on top of the old one and they cross
-    // over in a single motion (old drifts up and out, new rises in), so there is never a blank
-    // beat between them. The cell is as tall as its tallest layer, so nothing below it moves.
+    // ---- Caption under the globe, crossfaded between stops ----
+    // Each line is split into pieces (year, city, numbers, words). Only a piece whose text changes
+    // animates: its new text fades in on top of the old one in the same spot while the old one fades
+    // out, and the piece's width eases from old to new so the text around it glides instead of jumping.
+    // Both lines keep one height the whole time, so nothing below moves.
     /** -1 until the first frame, which sets the caption and count without motion. */
     let captionIdx = -1;
-    const roll = (box: HTMLElement | null, text: string, animate: boolean) => {
-      if (!box) return;
+    const swapPiece = (box: HTMLElement, text: string, animate: boolean) => {
       const layers = Array.from(box.children) as HTMLElement[];
       const current = layers[layers.length - 1];
       if (current?.textContent === text) return;
-      // Anything still leaving from an earlier change goes now; only the latest layer crosses over.
+      // An earlier swap still running (only if stops change faster than the fade) ends now.
+      for (const an of box.getAnimations({ subtree: true })) an.cancel();
       for (const old of layers.slice(0, -1)) old.remove();
+      const fromW = box.getBoundingClientRect().width;
       const next = document.createElement("span");
       next.className = CAPTION_LAYER;
       next.textContent = text;
       box.append(next);
-      if (!current) return;
-      if (!animate) {
-        current.remove();
+      if (!current || !animate) {
+        current?.remove();
         return;
       }
-      const timing = { duration: CAPTION_ROLL, easing: CAPTION_EASE, fill: "both" as const };
-      next.animate(
+      const toW = next.getBoundingClientRect().width;
+      current.setAttribute("aria-hidden", "true");
+      const timing = { duration: CAPTION_FADE, easing: CAPTION_EASE };
+      const fadeIn = next.animate(
         [
-          { opacity: 0, transform: `translateY(${CAPTION_SHIFT})`, filter: "blur(2px)" },
-          { opacity: 1, transform: "none", filter: "blur(0)" },
+          { opacity: 0, filter: `blur(${CAPTION_BLUR})` },
+          { opacity: 1, filter: "blur(0)" },
         ],
         timing,
-      ).finished.then(
-        (a) => a.cancel(),
-        () => {},
       );
-      current.setAttribute("aria-hidden", "true");
       current.animate(
         [
-          { opacity: 1, transform: "none", filter: "blur(0)" },
-          { opacity: 0, transform: `translateY(-${CAPTION_SHIFT})`, filter: "blur(2px)" },
+          { opacity: 1, filter: "blur(0)" },
+          { opacity: 0, filter: `blur(${CAPTION_BLUR})` },
         ],
-        { ...timing, duration: CAPTION_ROLL * 0.75 },
-      ).finished.then(
-        () => current.remove(),
-        () => current.remove(),
+        { ...timing, fill: "forwards" },
       );
+      const grow = Math.abs(toW - fromW) > 0.5 ? box.animate([{ width: `${fromW}px` }, { width: `${toW}px` }], timing) : null;
+      fadeIn.finished.then(
+        () => {
+          current.remove();
+          grow?.cancel();
+        },
+        () => {},
+      );
+    };
+    const setLine = (line: HTMLElement | null, parts: string[], animate: boolean) => {
+      if (!line) return;
+      parts.forEach((text, k) => {
+        let box = line.children[k] as HTMLElement | undefined;
+        if (!box) {
+          box = document.createElement("span");
+          box.className = CAPTION_PIECE;
+          line.append(box);
+        }
+        swapPiece(box, text, animate);
+      });
     };
     const setCaption = (i: number) => {
       if (i === captionIdx) return;
       const animate = captionIdx >= 0 && !reduce;
       captionIdx = i;
-      roll(captionRef.current, stopLabel(C[i]), animate);
-      // The place count ticks up with the caption (and stays still when it does not change).
-      roll(countRef.current, placesSummary(stops.slice(0, i + 1)), animate);
+      setLine(captionRef.current, stopLabelParts(C[i]), animate);
+      // The place count ticks up with the caption.
+      setLine(countRef.current, placesSummaryParts(stops.slice(0, i + 1)), animate);
     };
 
     // ---- HTML labels ----
@@ -807,15 +826,24 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
       </div>
       <figcaption className="mt-1 text-center text-balance font-mono text-[13px] text-mut">
         {/* Server render and first paint show the first stop, which is where the tour starts. */}
-        <b ref={captionRef} className="inline-grid max-w-full justify-items-center font-medium text-fg">
-          <span className={CAPTION_LAYER}>{stops[0] ? stopLabel(stops[0]) : ""}</span>
+        <b ref={captionRef} className="font-medium text-fg">
+          <CaptionPieces parts={stops[0] ? stopLabelParts(stops[0]) : []} />
         </b>
         <br />
-        <span ref={countRef} className="inline-grid max-w-full justify-items-center">
-          <span className={CAPTION_LAYER}>{placesSummary(stops.slice(0, 1))}</span>
+        <span ref={countRef}>
+          <CaptionPieces parts={placesSummaryParts(stops.slice(0, 1))} />
         </span>
         {note ? ` ${note}` : ""}
       </figcaption>
     </figure>
   );
+}
+
+/** The caption's first paint, in the same piece/layer shape the tour animates. */
+function CaptionPieces({ parts }: { parts: string[] }) {
+  return parts.map((text, k) => (
+    <span key={k} className={CAPTION_PIECE}>
+      <span className={CAPTION_LAYER}>{text}</span>
+    </span>
+  ));
 }
