@@ -2,9 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import { preload } from "react-dom";
-import { placesSummary, stopLabel, type RouteStop } from "@/content/profile";
+import { placesSummaryParts, stopLabelParts, type RouteStop } from "@/content/profile";
 import { createCanvasLoop, cssVar, onThemeChange, useReducedMotion, type Surface } from "@/lib/canvas";
-import { crossfade, label as labelMotion } from "@/lib/motion";
+import { label as labelMotion } from "@/lib/motion";
 
 const LAND_URL = "/data/land-dots.json";
 const D = Math.PI / 180;
@@ -37,9 +37,23 @@ const LABEL_MAX_WAIT = 600;
 const LABEL_IN = labelMotion.in.duration * 1000;
 const LABEL_OUT = labelMotion.out.duration * 1000;
 const LABEL_SHIFT = labelMotion.shift;
-/** Each half of the caption crossfade (out, then in). */
-const CAPTION_FADE = (crossfade.duration * 1000) / 2;
-const CAPTION_EASE = `cubic-bezier(${crossfade.ease.join(",")})`;
+/** The caption under the globe crossfades between stops. Slow enough to read as calm, not as a blink. */
+const CAPTION_FADE = 480;
+const CAPTION_EASE = "cubic-bezier(0.45, 0, 0.55, 1)";
+/** A touch of blur on the text going out and coming in, so the two never look doubled. */
+const CAPTION_BLUR = "2px";
+/**
+ * The old text is gone by this share of the fade and the new text starts at this share. They overlap
+ * in the middle, so the line is never blank, but neither sits at full strength over the other.
+ */
+const CAPTION_OUT_BY = 0.62;
+const CAPTION_IN_FROM = 0.28;
+/** One stacked layer of caption text. All layers of a piece share the same grid cell. */
+const CAPTION_LAYER = "col-start-1 row-start-1 whitespace-pre";
+/** One piece of the caption (a year, a city, a number...). Only pieces whose text changes animate. */
+/* The single column is as wide as the piece itself, so while the width eases both layers stay centered on it. */
+const CAPTION_PIECE = "inline-grid grid-cols-[minmax(0,1fr)] justify-items-center";
+
 /** Camera spring stiffness (rad/s). Critically damped, so it settles without overshoot. */
 const CAMERA_W = 7;
 /** How fast a flick decays, per second. */
@@ -221,32 +235,75 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
     readColors();
 
     // ---- Caption under the globe, crossfaded between stops ----
-    /** -1 until the first frame, which sets the caption and count without a fade. */
+    // Each line is split into pieces (year, city, numbers, words). Only a piece whose text changes
+    // animates: its new text fades in on top of the old one in the same spot while the old one fades
+    // out, and the piece's width eases from old to new so the text around it glides instead of jumping.
+    // Both lines keep one height the whole time, so nothing below moves.
+    /** -1 until the first frame, which sets the caption and count without motion. */
     let captionIdx = -1;
-    let captionTimer = 0;
-    const setCaption = (i: number) => {
-      const el = captionRef.current;
-      if (i === captionIdx || !el) return;
-      const first = captionIdx < 0;
-      captionIdx = i;
-      window.clearTimeout(captionTimer);
-      // The place count ticks up with the caption.
-      const count = placesSummary(stops.slice(0, i + 1));
-      if (reduce || first) {
-        el.textContent = stopLabel(C[i]);
-        if (countRef.current) countRef.current.textContent = count;
+    const swapPiece = (box: HTMLElement, text: string, animate: boolean) => {
+      const layers = Array.from(box.children) as HTMLElement[];
+      const current = layers[layers.length - 1];
+      if (current?.textContent === text) return;
+      // An earlier swap still running (only if stops change faster than the fade) ends now.
+      for (const an of box.getAnimations({ subtree: true })) an.cancel();
+      for (const old of layers.slice(0, -1)) old.remove();
+      const fromW = box.getBoundingClientRect().width;
+      const next = document.createElement("span");
+      next.className = CAPTION_LAYER;
+      next.textContent = text;
+      box.append(next);
+      if (!current || !animate) {
+        current?.remove();
         return;
       }
-      el.style.opacity = "0";
-      if (countRef.current) countRef.current.style.opacity = "0";
-      captionTimer = window.setTimeout(() => {
-        el.textContent = stopLabel(C[captionIdx]);
-        el.style.opacity = "1";
-        if (countRef.current) {
-          countRef.current.textContent = placesSummary(stops.slice(0, captionIdx + 1));
-          countRef.current.style.opacity = "1";
+      const toW = next.getBoundingClientRect().width;
+      current.setAttribute("aria-hidden", "true");
+      const timing = { duration: CAPTION_FADE, easing: CAPTION_EASE };
+      const fadeIn = next.animate(
+        [
+          { opacity: 0, filter: `blur(${CAPTION_BLUR})` },
+          { opacity: 0, filter: `blur(${CAPTION_BLUR})`, offset: CAPTION_IN_FROM },
+          { opacity: 1, filter: "blur(0)" },
+        ],
+        timing,
+      );
+      current.animate(
+        [
+          { opacity: 1, filter: "blur(0)" },
+          { opacity: 0, filter: `blur(${CAPTION_BLUR})`, offset: CAPTION_OUT_BY },
+          { opacity: 0, filter: `blur(${CAPTION_BLUR})` },
+        ],
+        { ...timing, fill: "forwards" },
+      );
+      const grow = Math.abs(toW - fromW) > 0.5 ? box.animate([{ width: `${fromW}px` }, { width: `${toW}px` }], timing) : null;
+      fadeIn.finished.then(
+        () => {
+          current.remove();
+          grow?.cancel();
+        },
+        () => {},
+      );
+    };
+    const setLine = (line: HTMLElement | null, parts: string[], animate: boolean) => {
+      if (!line) return;
+      parts.forEach((text, k) => {
+        let box = line.children[k] as HTMLElement | undefined;
+        if (!box) {
+          box = document.createElement("span");
+          box.className = CAPTION_PIECE;
+          line.append(box);
         }
-      }, CAPTION_FADE);
+        swapPiece(box, text, animate);
+      });
+    };
+    const setCaption = (i: number) => {
+      if (i === captionIdx) return;
+      const animate = captionIdx >= 0 && !reduce;
+      captionIdx = i;
+      setLine(captionRef.current, stopLabelParts(C[i]), animate);
+      // The place count ticks up with the caption.
+      setLine(countRef.current, placesSummaryParts(stops.slice(0, i + 1)), animate);
     };
 
     // ---- HTML labels ----
@@ -751,8 +808,7 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
       abort.abort();
       loop.destroy();
       stopTheme();
-      window.clearTimeout(captionTimer);
-      canvas.removeEventListener("pointerdown", onDown);
+        canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onCancel);
@@ -778,22 +834,25 @@ export function Earth({ stops, note, label = "Globe showing a route between citi
         <span ref={liveRef} aria-live="polite" className="sr-only" />
       </div>
       <figcaption className="mt-1 text-center text-balance font-mono text-[13px] text-mut">
-        <b ref={captionRef} className="font-medium text-fg transition-opacity motion-reduce:transition-none"
-          style={{ transitionDuration: `${CAPTION_FADE}ms`, transitionTimingFunction: CAPTION_EASE }}
-        >
-          {stops[0] ? stopLabel(stops[0]) : ""}
+        {/* Server render and first paint show the first stop, which is where the tour starts. */}
+        <b ref={captionRef} className="font-medium text-fg">
+          <CaptionPieces parts={stops[0] ? stopLabelParts(stops[0]) : []} />
         </b>
         <br />
-        {/* Server render shows the full count; the tour starts it at the first place. */}
-        <span
-          ref={countRef}
-          className="transition-opacity motion-reduce:transition-none"
-          style={{ transitionDuration: `${CAPTION_FADE}ms`, transitionTimingFunction: CAPTION_EASE }}
-        >
-          {placesSummary(stops)}
+        <span ref={countRef}>
+          <CaptionPieces parts={placesSummaryParts(stops.slice(0, 1))} />
         </span>
         {note ? ` ${note}` : ""}
       </figcaption>
     </figure>
   );
+}
+
+/** The caption's first paint, in the same piece/layer shape the tour animates. */
+function CaptionPieces({ parts }: { parts: string[] }) {
+  return parts.map((text, k) => (
+    <span key={k} className={CAPTION_PIECE}>
+      <span className={CAPTION_LAYER}>{text}</span>
+    </span>
+  ));
 }
